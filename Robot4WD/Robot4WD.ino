@@ -1,11 +1,9 @@
 #include <ArduinoOTA.h>
 #include <EEPROM.h>
-#include <ESP8266WebServer.h>
-#include <ESP8266WiFi.h>
 #include <EepromConfig.h>
 #include <SetupWiFi.h>
 #include <StatusLed.h>
-#include <WiFiClient.h>
+#include <WiFiSetupHal.h>
 
 // https://arduinojson.org/?utm_source=meta&utm_medium=library.properties
 // https://github.com/plapointe6/EspMQTTClient
@@ -24,7 +22,7 @@ String MqttPwd;
 
 EepromConfig eepromConfig(EConfigEEpromIdx::SizeIdx, 0, eepromStringBuffer);
 
-ESP8266WebServer server(80);
+SetupWebServer server(80);
 SetupPage setupWiFi("Robot4WD", eepromConfig, server, STATUS_LED_PIN);
 
 StatusLed statusLed(STATUS_LED_PIN, 500);
@@ -40,9 +38,9 @@ void setup(void)
 
   EEPROM.begin(512);
 
-  setupWiFi.Setup();
+  drive.Setup(); // first: motors must be off while waiting for WiFi
 
-  drive.Setup();
+  setupWiFi.Setup();
 
   auto configString = eepromConfig.ReadStrings();
 
@@ -53,6 +51,7 @@ void setup(void)
 
   ArduinoOTA.setHostname(DeviceName.c_str());
   ArduinoOTA.setPassword("Robot");
+  ArduinoOTA.onStart([]() { drive.Go(0, 0, 0, 0, 0.0); }); // stop and clear queue, loop() is blocked during update
   ArduinoOTA.begin();
 
   espMQTTClient.host = MqttBroker.c_str();

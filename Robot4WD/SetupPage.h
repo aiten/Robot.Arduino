@@ -12,7 +12,7 @@ private:
   typedef SetupWiFi super;
 
 public:
-  SetupPage(const char *nameSID, EepromConfig &config, ESP8266WebServer &server, uint8_t statusPin) : super(nameSID, config, server, statusPin)
+  SetupPage(const char *nameSID, EepromConfig &config, SetupWebServer &server, uint8_t statusPin) : super(nameSID, config, server, statusPin)
   {
   }
 

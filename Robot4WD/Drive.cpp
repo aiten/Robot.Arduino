@@ -4,7 +4,9 @@
 
 void Drive::Setup()
 {
-  pinMode(ONOFF_PIN, OUTPUT);
+#if defined(PIN_ONOFF)
+  pinMode(PIN_ONOFF, OUTPUT);
+#endif
   Stop();
 }
 
@@ -66,12 +68,13 @@ void Drive::DriveTo(uint16_t dir, uint32_t duration, uint8_t speed, uint id, flo
   auto myTime = millis();
   Serial.printf("DRIVE: time=%u.%03u, driveto: dir=%u, duration=%u, speed=%u, id=%u, time=%0.3f\n", (uint)(myTime / 1000), (uint)(myTime % 1000), (uint)dir, (uint)duration, (uint)speed, id, time);
 
-  if (Start(dir, speed))
-  {
-    digitalWrite(ONOFF_PIN, HIGH);
-  }
+  // arm before Start(): publishing may already block
+  uint32_t safetyDuration = duration < UINT32_MAX - SafetyStopDelay ? duration + SafetyStopDelay : UINT32_MAX;
+  _safetyStop.once_ms(safetyDuration, [this]() { MotorsOff(); });
 
   _until = millis() + duration;
+
+  Start(dir, speed);
 }
 
 bool Drive::Start(uint16_t dir, uint8_t speed)
@@ -106,14 +109,9 @@ bool Drive::Start(uint16_t dir, uint8_t speed)
     speed_r = speed;
   }
 
-#if defined SINGLE_LN298
-  SetPins(speed_l, D5, D6); // left
-  SetPins(speed_r, D7, D8); // right
-#elif defined TWO_LN298
-  SetPins(speed_l, D1, D2); // front left
-  SetPins(speed_l, D3, D4); // rear right
-  SetPins(speed_r, D6, D5); // front right
-  SetPins(speed_r, D8, D7); // rear right
+  SetMotors(speed_l, speed_r);
+#if defined(PIN_ONOFF)
+  digitalWrite(PIN_ONOFF, HIGH);
 #endif
 
   //  Serial.printf("DRIVE: time=%lu, right=%i, left=%i\n", millis(), (int)speed_r, (int)speed_l);
@@ -132,26 +130,38 @@ bool Drive::Start(uint16_t dir, uint8_t speed)
   return true;
 }
 
+void Drive::SetMotors(int16_t speed_l, int16_t speed_r)
+{
+  SetPins(speed_l, PIN_LEFT_FW, PIN_LEFT_BW);
+  SetPins(speed_r, PIN_RIGHT_FW, PIN_RIGHT_BW);
+#if defined(PIN_LEFT2_FW)
+  SetPins(speed_l, PIN_LEFT2_FW, PIN_LEFT2_BW);
+  SetPins(speed_r, PIN_RIGHT2_FW, PIN_RIGHT2_BW);
+#endif
+}
+
 void Drive::SetPins(int16_t speed, uint8_t pinFW, uint8_t pinBW)
 {
   analogWrite(pinFW, speed >= 0 ? speed : 0);
   analogWrite(pinBW, speed <= 0 ? -speed : 0);
 }
 
+// also called from the timer (not from loop()): no Serial, no MQTT
+void Drive::MotorsOff()
+{
+  SetMotors(0, 0);
+#if defined(PIN_ONOFF)
+  digitalWrite(PIN_ONOFF, LOW);
+#endif
+}
+
 void Drive::Stop()
 {
+  _safetyStop.detach();
+  MotorsOff();
+
   auto myTime = millis();
   Serial.printf("DRIVE: time=%u.%03u, stop\n", (uint)(myTime / 1000), (uint)(myTime % 1000));
-#if defined SINGLE_LN298
-  SetPins(0, D5, D6); // left
-  SetPins(0, D7, D8); // right
-#elif defined TWO_LN298
-  SetPins(0, D1, D2);       // front left
-  SetPins(0, D3, D4);       // rear right
-  SetPins(0, D6, D5);       // front right
-  SetPins(0, D8, D7);       // rear right
-#endif
-  digitalWrite(ONOFF_PIN, LOW);
 
   JsonDocument doc;
   doc["speed"] = 0;

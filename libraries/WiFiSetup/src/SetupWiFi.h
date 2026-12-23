@@ -2,6 +2,7 @@
 
 ////////////////////////////////////////////////////////
 
+#include "WiFiSetupHal.h"
 #include "EepromConfig.h"
 
 ////////////////////////////////////////////////////////
@@ -12,17 +13,17 @@ private:
 	const char *_nameSID;
 
 	EepromConfig &_config;
-	ESP8266WebServer &_server;
+	SetupWebServer &_server;
 
 	uint _foundWLans = 0;
 	uint8_t _statusPin = 0;
 
 protected:
 	EepromConfig &GetConfig() const { return _config; }
-	ESP8266WebServer &GetServer() const { return _server; }
+	SetupWebServer &GetServer() const { return _server; }
 
 public:
-	SetupWiFi(const char *nameSID, EepromConfig &config, ESP8266WebServer &server, uint8_t statusPin = 0xff) : 
+	SetupWiFi(const char *nameSID, EepromConfig &config, SetupWebServer &server, uint8_t statusPin = 0xff) : 
 		_nameSID(nameSID),
 		_config(config),
 		_server(server),

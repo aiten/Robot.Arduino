@@ -30,6 +30,12 @@ Install 8266 Arduino environment
 * enter the following text in "Additional board manager URLs:" (Arduino Menu: File:Preferences...):  http://arduino.esp8266.com/stable/package_esp8266com_index.json
 * Install ESP8266 Boards
 
+Robot4WD on ESP32-S3 SuperMini (UWB-Car Adapter)
+
+* Select the pin assignment in Robot4WD/Config.h: enable exactly one of PINS_ESP8266_SINGLE_LN298, PINS_ESP8266_TWO_LN298, PINS_ESP32S3_UWB_ADAPTER
+* Install the board package "esp32 by Espressif Systems", version 3.x
+* Board: "ESP32S3 Dev Module", USB CDC On Boot: "Enabled", Flash Size: "4MB", Partition Scheme: with OTA (e.g. "Default 4MB with spiffs")
+
 Device configuration
 * An AP is opened, if the device cannot connect to the specified WLAN.  
   The name of the AP is e.g. Robot4WD_xxxxxx (xxxxxx is a unique number)

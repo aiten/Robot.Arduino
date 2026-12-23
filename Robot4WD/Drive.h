@@ -4,10 +4,9 @@
 
 #include "Config.h"
 #include <RingBuffer.h>
+#include <Ticker.h>
 
 //////////////////////////////////////////
-
-const int ONOFF_PIN = D0;
 
 class Drive
 {
@@ -24,9 +23,15 @@ private:
 
   uint32_t _until = IdleTime;
 
+  // stops the motors even if loop() is blocked (e.g. MQTT reconnect)
+  const uint32_t SafetyStopDelay = 100;
+  Ticker _safetyStop;
+
   bool Start(uint16_t dir, uint8_t speed);
   void Stop();
+  void MotorsOff();
 
+  void SetMotors(int16_t speed_l, int16_t speed_r);
   void SetPins(int16_t speed, uint8_t pinFW, uint8_t pinBW);
 
   struct Command

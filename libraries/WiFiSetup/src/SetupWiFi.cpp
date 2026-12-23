@@ -1,9 +1,8 @@
-#include <ESP8266HTTPClient.h>
-#include <ESP8266WebServer.h>
-#include <ESP8266WiFi.h>
-
 #include "SetupWiFi.h"
 #include "StatusLed.h"
+
+// AP mode: restart and try the configured WLAN again, if nobody is connected to the AP
+static const unsigned long AP_RETRY_MILLIS = 120000;
 
 void SetupWiFi::Setup()
 {
@@ -51,6 +50,7 @@ void SetupWiFi::Setup()
 		Serial.println("Waiting.");
 
 		unsigned long lastCh = 0;
+		unsigned long apIdleSince = millis();
 		while ((WiFi.status() != WL_CONNECTED))
 		{
 			if (lastCh + 1000 < millis())
@@ -60,6 +60,16 @@ void SetupWiFi::Setup()
 			}
 			_server.handleClient();
 			statusLed.Loop();
+
+			if (ssid.length() == 0 || WiFi.softAPgetStationNum() > 0)
+			{
+				apIdleSince = millis();
+			}
+			else if (millis() - apIdleSince > AP_RETRY_MILLIS)
+			{
+				Serial.println("Restart to retry WiFi");
+				ESP.restart();
+			}
 		}
 	}
 }
@@ -127,7 +137,7 @@ uint SetupWiFi::ScanNetworks()
 	Serial.println("Scan networks");
 	auto foundWLans = WiFi.scanNetworks();
 	Serial.println("scan done");
-	return foundWLans;
+	return foundWLans < 0 ? 0 : foundWLans; // < 0: scan failed
 }
 
 void SetupWiFi::PrintNetworks()
@@ -149,7 +159,7 @@ void SetupWiFi::PrintNetworks()
 			Serial.print(" (");
 			Serial.print(WiFi.RSSI(i));
 			Serial.print(")");
-			Serial.println((WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*");
+			Serial.println((WiFi.encryptionType(i) == WIFISETUP_ENC_NONE) ? " " : "*");
 			delay(10);
 		}
 	}
@@ -180,7 +190,7 @@ void SetupWiFi::OnMainPage()
 
 	IPAddress ip = WiFi.softAPIP();
 	String ipStr = String(ip[0]) + '.' + String(ip[1]) + '.' + String(ip[2]) + '.' + String(ip[3]);
-	String content = "<!DOCTYPE HTML>\r\n<html>Hello from ESP8266 at "
+	String content = "<!DOCTYPE HTML>\r\n<html>Hello from " WIFISETUP_CHIP " at "
 					 "<style> label { width:100px; display: inline-block; } </style>"
 					 "<form action=\"/scan\" method=\"POST\"><input type=\"submit\" value=\"scan\"></form>";
 	content += ipStr;
@@ -212,7 +222,7 @@ void SetupWiFi::OnConfig()
 	{
 		_config.WriteStrings(configString);
 
-		ESP.reset();
+		ESP.restart();
 	}
 	else
 	{
@@ -269,7 +279,7 @@ String SetupWiFi::GetHtmlNetworks()
 		st += WiFi.RSSI(i);
 
 		st += ")";
-		st += (WiFi.encryptionType(i) == ENC_TYPE_NONE) ? " " : "*";
+		st += (WiFi.encryptionType(i) == WIFISETUP_ENC_NONE) ? " " : "*";
 		st += "</li>";
 	}
 	st += "</ol>";
