@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Arduino.h>
+
 //////////////////////////////////////////
 
 // Hardware / pin assignment: enable exactly one
