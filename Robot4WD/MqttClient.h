@@ -59,6 +59,43 @@ public:
     return true;
   }
 
+  // Compare the timestamp of the sender with our time.
+  // The clocks are not in sync => the fastest message defines "0 ms late".
+  void CheckLate(uint id, float time)
+  {
+    static bool first = true;
+    static int32_t minOffset;
+    static uint32_t lastAdjust;
+
+    if (time <= 0.0)
+    {
+      return; // no timestamp
+    }
+
+    uint32_t now = millis();
+    int32_t offset = (int32_t)(now - (uint32_t)(time * 1000.0));
+    int32_t late = offset - minOffset;
+
+    if (first || late < 0 || late > 10000) // > 10 sec: sender restarted
+    {
+      first = false;
+      minOffset = offset;
+      lastAdjust = now;
+      return;
+    }
+
+    if (now - lastAdjust > 10000) // compensate clock drift
+    {
+      minOffset++;
+      lastAdjust = now;
+    }
+
+    if (late > 100)
+    {
+      Serial.printf("MQTT: id=%u is %d ms late, rssi=%d dBm\n", id, (int)late, (int)WiFi.RSSI());
+    }
+  }
+
   void onConnectionEstablished()
   {
     _client.subscribe(MQTT_CMND + "/reset", [](const String &) {
@@ -88,6 +125,7 @@ public:
 
       if (this->GoOrDrive("drive", payload, direction, duration, speed, id, time))
       {
+        this->CheckLate(id, time);
         this->_drive.Go(direction, duration, speed, id, time);
       }
     });

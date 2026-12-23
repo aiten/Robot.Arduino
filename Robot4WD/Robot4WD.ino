@@ -40,6 +40,8 @@ void setup(void)
 
   drive.Setup(); // first: motors must be off while waiting for WiFi
 
+  WiFi.setSleep(false); // modem sleep delays incoming MQTT messages
+
   setupWiFi.Setup();
 
   auto configString = eepromConfig.ReadStrings();
@@ -67,8 +69,22 @@ void setup(void)
   //  espMQTTClient.enableDebuggingMessages(); // Enable debugging messages sent to serial output
 }
 
+// report if loop() was blocked (MQTT messages are not read during this time)
+void CheckLoopTime()
+{
+  static uint32_t last = millis();
+
+  auto now = millis();
+  if (now - last > 50)
+  {
+    Serial.printf("LOOP: blocked for %u ms\n", (uint)(now - last));
+  }
+  last = millis();
+}
+
 void loop(void)
 {
+  CheckLoopTime();
   mqttClient.MqttClientloop();
   server.handleClient();
   drive.Poll();
