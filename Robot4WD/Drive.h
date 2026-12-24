@@ -3,6 +3,7 @@
 //////////////////////////////////////////
 
 #include "Config.h"
+#include "Sensors.h"
 #include <RingBuffer.h>
 #include <Ticker.h>
 
@@ -11,13 +12,14 @@
 class Drive
 {
 public:
-  Drive(PicoMQTT::Client &client, StatusLed &statusLed) : _client(client), _statusLed(statusLed)
+  Drive(PicoMQTT::Client &client, StatusLed &statusLed, Sensors &sensors) : _client(client), _statusLed(statusLed), _sensors(sensors)
   {
   }
 
 private:
   PicoMQTT::Client &_client;
   StatusLed &_statusLed;
+  Sensors &_sensors;
 
   const uint32_t IdleTime = 0xffffffff;
 

@@ -84,14 +84,37 @@ enum EConfigEEpromIdx {
 
 // available on the adapter, not used yet
 #define PIN_VBAT_SENSE 1 // divider 100k / 33k
-#define PIN_IMU_SDA 2    // J3
+
+// optional: MPU6050, detected at startup (remove the pins => not compiled)
+#define PIN_IMU_SDA 2 // J3
 #define PIN_IMU_SCL 3
+
+// optional: DWM1000, detected at startup (remove the pins => not compiled)
 #define PIN_UWB_RST 8 // J2: DW1000
 #define PIN_UWB_IRQ 9
 #define PIN_UWB_CS 10
 #define PIN_UWB_MOSI 11
 #define PIN_UWB_SCK 12
 #define PIN_UWB_MISO 13
+
+#endif
+
+//////////////////////////////////////////
+
+#if defined(PIN_UWB_CS)
+
+// Position of the anchors (Sketch UwbAnchor) in m: { ANCHOR_ID, x, y, z = height }
+// At least 3 (max. 4) anchors, not in one line
+// => example values, measure and change them!
+#define UWB_ANCHORS                                                                                                                                  \
+  {                                                                                                                                                  \
+    {1, 0.0, 0.0, 1.0}, {2, 4.0, 0.0, 1.0}, {3, 0.0, 3.0, 1.0},                                                                                      \
+  }
+
+#define UWB_TAG_HEIGHT 0.1 // height of the DWM1000 on the car in m
+
+// see UwbAnchor/Config.h: calibrate the anchors, not the car
+#define UWB_ANTENNA_DELAY UwbRanging::DefaultAntennaDelay
 
 #endif
 

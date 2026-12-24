@@ -122,6 +122,7 @@ bool Drive::Start(uint16_t dir, uint8_t speed)
   doc["speed"] = speed;
   doc["speed_l"] = speed_l;
   doc["speed_r"] = speed_r;
+  _sensors.AddValues(doc);
 
   String output;
   serializeJson(doc, output);

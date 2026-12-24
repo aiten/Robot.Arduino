@@ -11,6 +11,7 @@
 #include "Config.h"
 #include "Drive.h"
 #include "MqttClient.h"
+#include "Sensors.h"
 #include "SetupPage.h"
 
 String eepromStringBuffer[EConfigEEpromIdx::SizeIdx];
@@ -28,7 +29,8 @@ SetupPage setupWiFi("Robot4WD", eepromConfig, server, STATUS_LED_PIN);
 StatusLed statusLed(STATUS_LED_PIN, 500);
 
 PicoMQTT::Client espMQTTClient;
-Drive drive(espMQTTClient, statusLed);
+Sensors sensors;
+Drive drive(espMQTTClient, statusLed, sensors);
 
 MqttClient mqttClient(espMQTTClient, drive);
 
@@ -39,6 +41,8 @@ void setup(void)
   EEPROM.begin(512);
 
   drive.Setup(); // first: motors must be off while waiting for WiFi
+
+  sensors.Setup(); // car must not move => calibration of the gyro
 
   WiFi.setSleep(false); // modem sleep delays incoming MQTT messages
 
@@ -88,6 +92,7 @@ void loop(void)
   mqttClient.MqttClientloop();
   server.handleClient();
   drive.Poll();
+  sensors.Loop();
   statusLed.Loop();
   ArduinoOTA.handle();
 }
