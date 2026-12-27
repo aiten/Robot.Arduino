@@ -19,6 +19,7 @@ class Imu
 public:
   bool Setup()
   {
+    Serial.println("IMU: MPU6050 setup");
     Wire.begin(PIN_IMU_SDA, PIN_IMU_SCL, 400000);
 
     _isPresent = Init();

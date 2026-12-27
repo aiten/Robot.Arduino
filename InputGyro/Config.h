@@ -35,7 +35,7 @@ enum EConfigEEpromIdx {
 // define for e.g. LOLIN(WEMOS) D1
 
 #define STATUS_LED_PIN LED_BUILTIN
-#define PUSHBUTTON_PIN D3
+#define PUSHBUTTON_PIN 3
 #define PUSHBUTTON_ISON false
 
 #define GYROCONVERT(x, y) x, y

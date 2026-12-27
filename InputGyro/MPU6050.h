@@ -15,6 +15,7 @@ class MPU6050
 public:
   MPU6050(MqttClient &mqttClient, StatusLed &statusLed) : _mqttClient(mqttClient), _statusLed(statusLed)
   {
+    _isPressent = false;
   }
 
 private:
@@ -22,6 +23,8 @@ private:
   StatusLed &_statusLed;
 
   Adafruit_MPU6050 mpu;
+
+  bool _isPressent;
 
   const long SEND_INTERVAL = 150;
   const long SEND_INTERVAL_ADD = 150; // add time to go
@@ -54,14 +57,11 @@ public:
     if (!mpu.begin())
     {
       Serial.println("Failed to find MPU6050 chip");
-      _statusLed.SetOnOffTime(75);
-      while (1)
-      {
-        delay(10);
-        _statusLed.Loop();
-      }
-      // never return
+      return;
     }
+    
+    _isPressent = true;
+
     Serial.println("MPU6050 Found!");
 
     mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
@@ -131,16 +131,30 @@ public:
 
   void loopMPU6050()
   {
+    if (!_isPressent)
+    {
+        _statusLed.SetOnOffTime(50);
+        return;
+    }
+
     static long until = 0;
     static bool isOn = PUSHBUTTON_ISON;
     static CPushButton pushButton(PUSHBUTTON_PIN, LOW);
 
-    if (pushButton.IsOn())
+    if (!pushButton.IsPressed())
     {
-      // toggle state
-      isOn = !isOn;
-      // statusLed.SetOnOffTime(isOn ? 1000: 100);
-      _statusLed.SetLed(isOn, 100000000);
+      if (isOn)
+      {
+        _statusLed.SetOnOffTime(1000);
+      }
+      isOn = false;
+      return;
+    }
+
+    if (!isOn)
+    {
+        _statusLed.SetOnOffTime(50);
+      isOn = true;
     }
 
     if (millis() < until || !isOn)
