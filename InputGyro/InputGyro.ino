@@ -68,6 +68,11 @@ void setup(void)
   // espMQTTClient.setMqttClientName(DeviceName.c_str());
   // espMQTTClient.enableDebuggingMessages(); // Enable debugging messages sent to serial output
   mpu6050.setupMPU6050();
+
+  if (!mpu6050.IsPresent())
+  {
+    mqttClient.SetInfo("ERROR: MPU605 not found");
+  }
 }
 
 void loop(void)

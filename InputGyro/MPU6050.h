@@ -46,6 +46,9 @@ private:
   }
 
 public:
+
+  bool IsPresent() { return _isPressent; }
+
   void setupMPU6050()
   {
 #if defined(SDA_PIN)
