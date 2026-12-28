@@ -103,17 +103,13 @@ enum EConfigEEpromIdx {
 
 #if defined(PIN_UWB_CS)
 
-// Position of the anchors (Sketch UwbAnchor) in m: { ANCHOR_ID, x, y, z = height }
-// At least 3 (max. 4) anchors, not in one line
-// => example values, measure and change them!
-#define UWB_ANCHORS                                                                                                                                  \
-  {                                                                                                                                                  \
-    {1, 0.0, 0.0, 1.0}, {2, 4.0, 0.0, 1.0}, {3, 0.0, 3.0, 1.0},                                                                                      \
-  }
+// The position of the anchors (Sketch UwbAnchor) is received with the MQTT discovery.
+// At least 3 (max. 4) anchors, not in one line, all at the same height.
 
-#define UWB_TAG_HEIGHT 0.1 // height of the DWM1000 on the car in m
+#define UWB_ANCHOR_HEIGHT 0.0 // height of the anchors above the floor in m => change it, if they are mounted higher
+#define UWB_TAG_HEIGHT 0.1    // height of the DWM1000 on the car in m
 
-// see UwbAnchor/Config.h: calibrate the anchors, not the car
+// calibrate the anchors (setup page), not the car
 #define UWB_ANTENNA_DELAY UwbRanging::DefaultAntennaDelay
 
 #endif
@@ -134,6 +130,7 @@ extern String MqttPwd;
 //////////////////////////////////////////
 
 #define MQTT_DISCOVERY "robot/discovery/" + DeviceName
+#define MQTT_DISCOVERY_ALL "robot/discovery/+/config"
 #define MQTT_CMND "robot/cmnd/" + DeviceName
 #define MQTT_STAT "robot/stat/" + DeviceName
 

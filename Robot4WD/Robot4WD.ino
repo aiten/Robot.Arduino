@@ -32,7 +32,7 @@ PicoMQTT::Client espMQTTClient;
 Sensors sensors;
 Drive drive(espMQTTClient, statusLed, sensors);
 
-MqttClient mqttClient(espMQTTClient, drive);
+MqttClient mqttClient(espMQTTClient, drive, sensors);
 
 void setup(void)
 {

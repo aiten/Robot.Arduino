@@ -473,6 +473,13 @@ void DW1000RangingClass::loop() {
 		}
 		else if(messageType == RANGING_INIT && _type == TAG) {
 			
+			// Robot.Arduino: ignore messages for other tags (address is reversed)
+			for(uint8_t i = 0; i < 8; i++) {
+				if(data[5+i] != _currentAddress[7-i]) {
+					return;
+				}
+			}
+			
 			byte address[2];
 			_globalMac.decodeLongMACFrame(data, address);
 			//we crate a new device with the anchor
@@ -488,6 +495,12 @@ void DW1000RangingClass::loop() {
 		}
 		else {
 			//we have a short mac layer frame !
+			// Robot.Arduino: ignore messages for other devices (address is reversed)
+			boolean isBroadcast = data[5] == 0xFF && data[6] == 0xFF;
+			if(!isBroadcast && (data[5] != _currentShortAddress[1] || data[6] != _currentShortAddress[0])) {
+				return;
+			}
+			
 			byte address[2];
 			_globalMac.decodeShortMACFrame(data, address);
 			

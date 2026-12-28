@@ -40,10 +40,18 @@ Robot4WD: optional sensors (only with the UWB-Car Adapter)
 
 * The sensors are detected at startup, the car also works without them.
 * MPU6050 (gyro): the car must stand still for about 1-2 seconds after power on.
-* DWM1000 (UWB): needs 3 or 4 anchors with the sketch UwbAnchor (ESP32-S3 or LOLIN(WEMOS) D1), not in one line.
-  * UwbAnchor/Config.h: set a different ANCHOR_ID (1..4) for each anchor
-  * Robot4WD/Config.h: set the position of the anchors in UWB_ANCHORS (the default values are only an example)
-  * Calibration: compare the serial output of the anchor with a known distance, adjust UWB_ANTENNA_DELAY in UwbAnchor/Config.h
+* DWM1000 (UWB): needs 3 or 4 anchors with the sketch UwbAnchor (ESP32-S3), not in one line.
+  * UwbAnchor setup page (see "Device configuration"): set a different Anchor-Id (1..4) for each anchor
+  * The anchors measure the distances to each other after the start and calculate their position. All anchors must be at the same height.
+    * Anchor 1: origin (0,0,0), anchor 2: on the x axis (x,0,0), anchor 3: y > 0, anchor 4: anywhere
+    * View from above: anchor 3 must be on the left side of the line from anchor 1 to 2, otherwise the coordinates are mirrored
+    * The car gets no position while an anchor is measuring (some seconds, max. 30)
+    * Anchor moved: restart it. Anchor 1 moved: restart all anchors
+  * The car reads the position of the anchors from the MQTT discovery => anchors and car need the same MQTT broker
+  * Robot4WD/Config.h: set UWB_ANCHOR_HEIGHT, if the anchors are not on the floor
+  * Calibration: compare the serial output of the anchor with a known distance, adjust the Antenna-Delay on the setup page of the anchor
+  * The anchor sends robot/discovery/xxx/config every 10 seconds: anchorId, x, y, z (m, missing if not known yet) and info (reason, if there is no position)
+  * WiFi/MQTT is only needed until all positions are known, the anchor also answers the car without WiFi
 * The values are added to robot/stat/xxx/drive when the car starts to drive (missing, if not available):
   * angle: degree, clockwise, 0 = direction of the car at power on (not related to x/y)
   * x, y: position in m, posError: mean deviation of the measured distances in m

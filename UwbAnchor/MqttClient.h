@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AnchorPosition.h"
 #include "Config.h"
 
 #include <ArduinoJson.h>
@@ -9,32 +10,26 @@ class MqttClient
 {
 private:
   PicoMQTT::Client &_client;
+  AnchorPosition &_position;
 
-  String _info;
   bool _publishNow = true;
   uint32_t _lastPublish = 0;
 
-  static const uint32_t DISCOVERY_INTERVAL = 60000;
+  // the car and the other anchors need the position soon after they are started
+  static const uint32_t DISCOVERY_INTERVAL = 10000;
 
 public:
-  MqttClient(PicoMQTT::Client &client) : _client(client)
+  MqttClient(PicoMQTT::Client &client, AnchorPosition &position) : _client(client), _position(position)
   {
-  }
-
-  void SetInfo(String info)
-  {
-    _info = info;
-  }
-
-  String GetInfo()
-  {
-    return _info;
   }
 
   void Setup()
   {
     // also after a reconnect
     _client.connected_callback = [this]() { _publishNow = true; };
+
+    // position of the other anchors
+    _client.subscribe(MQTT_DISCOVERY_ALL, [this](const String &payload) { _position.OnDiscovery(payload); });
   }
 
   void PublishDiscovery()
@@ -49,9 +44,17 @@ public:
     doc["anchorId"] = AnchorId;
     doc["antennaDelay"] = AntennaDelay;
 
-    if (!_info.isEmpty())
+    float x, y;
+    if (_position.GetPosition(x, y))
     {
-      doc["info"] = _info;
+      doc["x"] = Round(x);
+      doc["y"] = Round(y);
+      doc["z"] = 0; // same height as anchor 1
+    }
+
+    if (!_position.GetInfo().isEmpty())
+    {
+      doc["info"] = _position.GetInfo();
     }
 
     String output;
@@ -64,11 +67,22 @@ public:
   {
     _client.loop();
 
+    if (_position.Loop())
+    {
+      _publishNow = true;
+    }
+
     if (_publishNow || millis() - _lastPublish >= DISCOVERY_INTERVAL)
     {
       _publishNow = false;
       _lastPublish = millis();
       PublishDiscovery();
     }
+  }
+
+private:
+  static double Round(float value) // cm
+  {
+    return round((double)value * 100) / 100;
   }
 };

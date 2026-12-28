@@ -3,13 +3,14 @@
 //////////////////////////////////////////
 
 #include "Config.h"
-#include "Trilateration.h"
+#include <Trilateration.h>
 #include <UwbRanging.h>
 
 //////////////////////////////////////////
 // DWM1000: calculates the position from the distances to the anchors (Sketch UwbAnchor)
 //
 // - runs in its own task: the messages must be answered within some ms
+// - the anchors send their position with the MQTT discovery => SetAnchor()
 // - optional: if no DWM1000 is found, IsPresent() returns false
 
 class UwbPosition
@@ -49,6 +50,28 @@ public:
     return _isPresent;
   }
 
+  // position of an anchor in m, z: relative to anchor 1
+  void SetAnchor(uint8_t id, float x, float y, float z)
+  {
+    if (id < 1 || id > AnchorCount)
+    {
+      return;
+    }
+
+    Anchor anchor = {true, x, y, z};
+
+    portENTER_CRITICAL(&_lock);
+    auto &old = _anchors[id - 1];
+    bool isChanged = !old.isKnown || old.x != x || old.y != y || old.z != z;
+    old = anchor;
+    portEXIT_CRITICAL(&_lock);
+
+    if (isChanged)
+    {
+      Serial.printf("UWB: position of anchor %u: x=%.2f, y=%.2f, z=%.2f\n", (uint)id, x, y, z);
+    }
+  }
+
   // x, y in m, error: mean deviation of the distances in m
   // return false: not present or no current position (at least 3 anchors are required)
   bool GetPosition(float &x, float &y, float &error)
@@ -68,7 +91,7 @@ public:
     {
       if (IsCurrent(i))
       {
-        Serial.printf(" %u=%.2fm", _anchors[i].id, (float)_distance[i]);
+        Serial.printf(" %u=%.2fm%s", (uint)(i + 1), (float)_distance[i], _anchors[i].isKnown ? "" : "(position unknown)");
       }
     }
   }
@@ -76,15 +99,15 @@ public:
 private:
   struct Anchor
   {
-    uint8_t id;
+    bool isKnown; // position received
     float x;
     float y;
     float z;
   };
 
-  static constexpr Anchor _anchors[] = UWB_ANCHORS;
-  static const uint8_t AnchorCount = sizeof(_anchors) / sizeof(_anchors[0]);
-  static_assert(sizeof(_anchors) / sizeof(_anchors[0]) <= UwbRanging::MaxAnchors, "UWB_ANCHORS: too many anchors");
+  static const uint8_t AnchorCount = UwbRanging::MaxAnchors;
+
+  Anchor _anchors[AnchorCount] = {}; // index = id - 1, protected by _lock
 
   static const uint32_t MaxAge = 1000; // ms
 
@@ -115,31 +138,29 @@ private:
       return; // measuring error
     }
 
-    bool found = false;
-    for (uint8_t i = 0; i < AnchorCount; i++)
+    if (id < 1 || id > AnchorCount)
     {
-      if (_anchors[i].id == id)
-      {
-        _distance[i] = max(distance, 0.0f);
-        _distanceTime[i] = millis();
-        found = true;
-      }
+      return; // no anchor
     }
-    if (!found)
-    {
-      return; // not in UWB_ANCHORS
-    }
+
+    _distance[id - 1] = max(distance, 0.0f);
+    _distanceTime[id - 1] = millis();
+
+    Anchor anchors[AnchorCount];
+    portENTER_CRITICAL(&_lock);
+    memcpy(anchors, _anchors, sizeof(anchors));
+    portEXIT_CRITICAL(&_lock);
 
     RangePoint points[AnchorCount];
     uint8_t count = 0;
     for (uint8_t i = 0; i < AnchorCount; i++)
     {
-      if (IsCurrent(i))
+      if (anchors[i].isKnown && IsCurrent(i))
       {
-        // the anchors are mounted higher than the car => horizontal distance
-        float height = _anchors[i].z - UWB_TAG_HEIGHT;
+        // different height of anchor and car => horizontal distance
+        float height = UWB_ANCHOR_HEIGHT + anchors[i].z - UWB_TAG_HEIGHT;
         float d = _distance[i];
-        points[count++] = {_anchors[i].x, _anchors[i].y, sqrtf(max(d * d - height * height, 0.0f))};
+        points[count++] = {anchors[i].x, anchors[i].y, sqrtf(max(d * d - height * height, 0.0f))};
       }
     }
 

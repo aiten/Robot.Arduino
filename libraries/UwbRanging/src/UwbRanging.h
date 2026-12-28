@@ -32,11 +32,14 @@ public:
 
   // return false if no DWM1000 is connected
   static bool BeginTag(const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice);
+  // an anchor measures the distances to the other anchors, call BeginAnchor() again when finished
+  static bool BeginSurvey(uint8_t anchorId, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice);
   static bool BeginAnchor(uint8_t anchorId, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice);
 
   // must be called at least every 1-2 ms, always from the same task
   static void Loop();
 
 private:
+  static bool BeginAsTag(uint8_t id, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice);
   static bool Begin(const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice);
 };

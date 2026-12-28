@@ -38,6 +38,24 @@ public:
 #endif
   }
 
+#if defined(PIN_UWB_CS)
+  // discovery of any device: only the position of the UWB anchors is used
+  void OnDiscovery(const String &payload)
+  {
+    JsonDocument doc;
+    if (deserializeJson(doc, payload))
+    {
+      return;
+    }
+
+    uint8_t id = doc["anchorId"] | 0;
+    if (id != 0 && doc["x"].is<float>() && doc["y"].is<float>())
+    {
+      _uwb.SetAnchor(id, doc["x"], doc["y"], doc["z"] | 0.0f);
+    }
+  }
+#endif
+
   // add only values which are available
   // angle: degree, clockwise, 0 = direction at startup
   // x, y, posError: m

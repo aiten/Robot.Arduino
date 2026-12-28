@@ -1,6 +1,7 @@
 // Fixed UWB station (DWM1000) to measure the distance to the car (Robot4WD).
 // At least 3 anchors, not in one line, are required to calculate the position.
-// WiFi is used for the configuration, OTA and the MQTT discovery, not for the measurement.
+// WiFi is used for the configuration, OTA and the MQTT discovery (position of the anchor),
+// not for the measurement.
 
 #include <ArduinoOTA.h>
 #include <EEPROM.h>
@@ -11,6 +12,7 @@
 
 #include "Config.h"
 #include "Anchor.h"
+#include "AnchorPosition.h"
 #include "MqttClient.h"
 #include "SetupPage.h"
 
@@ -32,9 +34,10 @@ StatusLed statusLed(STATUS_LED_PIN, 500);
 
 PicoMQTT::Client espMQTTClient;
 
-MqttClient mqttClient(espMQTTClient);
-
 Anchor anchor;
+AnchorPosition anchorPosition(anchor);
+
+MqttClient mqttClient(espMQTTClient, anchorPosition);
 
 void setup(void)
 {
@@ -72,19 +75,17 @@ void setup(void)
   espMQTTClient.begin();
 }
 
-// report a missing DWM1000: status led and MQTT discovery
-void CheckAnchorState()
+// very fast: no DWM1000, fast: no position, slow: ok
+void ShowState()
 {
-  static auto lastState = Anchor::Starting;
-
-  auto state = anchor.GetState();
-  if (state != lastState)
+  float x, y;
+  if (anchor.GetState() == Anchor::NotFound)
   {
-    lastState = state;
-    bool isRunning = state == Anchor::Running;
-    statusLed.SetOnOffTime(isRunning ? 1000 : 50);
-    mqttClient.SetInfo(isRunning ? "" : "ERROR: DWM1000 not found");
-    mqttClient.PublishDiscovery();
+    statusLed.SetOnOffTime(50);
+  }
+  else
+  {
+    statusLed.SetOnOffTime(anchorPosition.GetPosition(x, y) ? 1000 : 250);
   }
 }
 
@@ -92,7 +93,7 @@ void loop(void)
 {
   mqttClient.MqttClientloop();
   server.handleClient();
-  CheckAnchorState();
+  ShowState();
   statusLed.Loop();
   ArduinoOTA.handle();
 }

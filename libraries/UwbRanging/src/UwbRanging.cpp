@@ -64,6 +64,12 @@ bool UwbRanging::Begin(const Pins &pins, uint16_t antennaDelay, RangeHandler onR
   pinMode(_irqPin, INPUT);
 #endif
 
+  // Begin...() can be called more than once: forget the devices of the previous role
+  while (DW1000Ranging.getNetworkDevicesNumber() > 0)
+  {
+    DW1000Ranging.removeNetworkDevices(0);
+  }
+
   // 0xff: no interrupt, see Loop()
   DW1000Ranging.initCommunication(pins.rst, pins.cs, 0xff);
   DW1000.setAntennaDelay(antennaDelay);
@@ -97,7 +103,7 @@ static void GetAddress(uint8_t id, char *address, size_t size)
   snprintf(address, size, "%02X:00:5B:D5:A9:9A:E2:9C", id);
 }
 
-bool UwbRanging::BeginTag(const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
+bool UwbRanging::BeginAsTag(uint8_t id, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
 {
   if (!Begin(pins, antennaDelay, onRange, onDevice))
   {
@@ -105,9 +111,19 @@ bool UwbRanging::BeginTag(const Pins &pins, uint16_t antennaDelay, RangeHandler 
   }
 
   char address[24];
-  GetAddress(TagId, address, sizeof(address));
+  GetAddress(id, address, sizeof(address));
   DW1000Ranging.startAsTag(address, DW1000.MODE_LONGDATA_RANGE_ACCURACY, false);
   return true;
+}
+
+bool UwbRanging::BeginTag(const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
+{
+  return BeginAsTag(TagId, pins, antennaDelay, onRange, onDevice);
+}
+
+bool UwbRanging::BeginSurvey(uint8_t anchorId, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
+{
+  return BeginAsTag(anchorId, pins, antennaDelay, onRange, onDevice);
 }
 
 bool UwbRanging::BeginAnchor(uint8_t anchorId, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)

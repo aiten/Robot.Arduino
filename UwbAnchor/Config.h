@@ -23,7 +23,7 @@ enum EConfigEEpromIdx {
 // Default values, used until the anchor is configured (setup page)
 
 // Each anchor needs its own number: 1..4
-// The position of the anchor is configured in Robot4WD/Config.h (UWB_ANCHORS)
+// 1: origin, 2: on the x axis, 3: y > 0, 4: anywhere (see AnchorGeometry.h)
 #define DEFAULT_ANCHOR_ID 1
 
 // Calibration of the anchor:
@@ -81,5 +81,6 @@ inline uint16_t ToAntennaDelay(const String &text)
 //////////////////////////////////////////
 
 #define MQTT_DISCOVERY "robot/discovery/" + DeviceName
+#define MQTT_DISCOVERY_ALL "robot/discovery/+/config"
 
 //////////////////////////////////////////

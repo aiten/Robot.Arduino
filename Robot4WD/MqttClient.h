@@ -2,6 +2,7 @@
 
 #include "Config.h"
 #include "Drive.h"
+#include "Sensors.h"
 
 #include <ArduinoJson.h>
 
@@ -10,9 +11,10 @@ class MqttClient
 private:
   PicoMQTT::Client &_client;
   Drive &_drive;
+  Sensors &_sensors;
 
 public:
-  MqttClient(PicoMQTT::Client &client, Drive &drive) : _client(client), _drive(drive)
+  MqttClient(PicoMQTT::Client &client, Drive &drive, Sensors &sensors) : _client(client), _drive(drive), _sensors(sensors)
   {
   }
 
@@ -131,6 +133,10 @@ public:
     });
 
     _client.subscribe(MQTT_CMND + "/stop", [&](const String &payload) { this->_drive.Go(0, 0, 0, 0, 0.0); });
+
+#if defined(PIN_UWB_CS)
+    _client.subscribe(MQTT_DISCOVERY_ALL, [this](const String &payload) { _sensors.OnDiscovery(payload); });
+#endif
 
     PublishDiscovery();
   }
