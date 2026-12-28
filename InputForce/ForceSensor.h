@@ -18,6 +18,7 @@ private:
 
   const long SEND_INTERVAL = 100;
   const long SEND_INTERVAL_ADD = 250; // add time to go
+  const long RETRY_INTERVAL = 1000;   // sensor does not respond, each try blocks up to 500ms
   const int MIN_SPEED = 60;
 
   const uint8_t _dataPin[2] = {D5, D6};
@@ -94,6 +95,26 @@ public:
     }
   }
 
+  // false: sensor does not respond, value is not valid
+  bool ReadScale(HX711 &scale, float &value)
+  {
+    value = scale.get_units();
+    if (scale.getLastError() != HX711_OK)
+    {
+      return false;
+    }
+
+    if (!scale.tare_set())
+    {
+      // sensor was missing at startup => no zero position
+      scale.tare();
+      value = 0.0f;
+      return scale.tare_set();
+    }
+
+    return true;
+  }
+
   inline void loopForceSensor()
   {
     static long until = 0;
@@ -106,6 +127,10 @@ public:
       isOn = !isOn;
       // statusLed.SetOnOffTime(isOn ? 1000: 100);
       _statusLed.SetLed(isOn, 100000000);
+      if (!isOn)
+      {
+        LimitPublishGo(0, 0, 0); // switched off: stop immediately
+      }
     }
 
     if (millis() < until || !isOn)
@@ -115,8 +140,26 @@ public:
 
     until = millis() + SEND_INTERVAL;
 
-    float valueL = _scales[0].get_units();
-    float valueR = _scales[1].get_units();
+    float valueL = 0.0f;
+    float valueR = 0.0f;
+
+    static bool sensorOk = true;
+    bool responds = ReadScale(_scales[0], valueL) && ReadScale(_scales[1], valueR);
+    if (!responds)
+    {
+      LimitPublishGo(0, 0, 0); // stop
+      until = millis() + RETRY_INTERVAL;
+    }
+    if (responds != sensorOk)
+    {
+      sensorOk = responds;
+      _mqttClient.SetInfo(responds ? "" : "ERROR: HX711 does not respond");
+      _mqttClient.PublishDiscovery(); // report immediately
+    }
+    if (!responds)
+    {
+      return;
+    }
 
     float forceR = max(min(valueR, 1000.0f), 0.0f);
     float forceL = max(min(valueL, 1000.0f), 0.0f);
@@ -148,7 +191,7 @@ public:
     uint direction = 0;
     if (forceL >= forceR)
     {
-      auto value = (forceR / forceL) * 45.0f;
+      auto value = forceL > 0.0f ? (forceR / forceL) * 45.0f : 0.0f;
       if (_forceDirectionL > 0.0)
       {
         if (_forceDirectionR > 0.0)
@@ -170,14 +213,14 @@ public:
       if (_forceDirectionL > 0.0)
       {
         if (_forceDirectionR > 0.0)
-          direction = 305.0f + value;
+          direction = 315.0f + value;
         else
           direction = 135.0f - value;
       }
       else
       {
         if (_forceDirectionR > 0.0)
-          direction = 305.0f - value;
+          direction = 315.0f - value;
         else
           direction = 225.0f - value;
       }
