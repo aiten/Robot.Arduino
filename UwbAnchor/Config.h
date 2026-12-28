@@ -1,25 +1,41 @@
 #pragma once
 
+#include <Arduino.h>
 #include <UwbRanging.h>
 
 //////////////////////////////////////////
 
-// Each anchor needs its own number: 1..4
-// The position of the anchor is configured in Robot4WD/Config.h (UWB_ANCHORS)
-#define ANCHOR_ID 1
+enum EConfigEEpromIdx {
+  SSIDIdx = 0,
+  PwdIdx,
+  DeviceNameIdx,
+  MqttBrokerIdx,
+  MqttUserIdx,
+  MqttPwdIdx,
+  AnchorIdIdx,
+  AntennaDelayIdx,
 
-// Calibration of this anchor:
-// put the car (antenna) at a known distance, e.g. 3 m, and compare with the serial output.
-// Measured 10 cm too long => +21, 10 cm too short => -21 (4.7 mm per step)
-#define UWB_ANTENNA_DELAY UwbRanging::DefaultAntennaDelay
+  SizeIdx // to calculate max
+};
 
 //////////////////////////////////////////
 
-#if ANCHOR_ID < 1 || ANCHOR_ID > 4
-#error "Config.h: ANCHOR_ID must be 1..4"
-#endif
+// Default values, used until the anchor is configured (setup page)
 
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// Each anchor needs its own number: 1..4
+// The position of the anchor is configured in Robot4WD/Config.h (UWB_ANCHORS)
+#define DEFAULT_ANCHOR_ID 1
+
+// Calibration of the anchor:
+// put the car (antenna) at a known distance, e.g. 3 m, and compare with the serial output.
+// Measured 10 cm too long => +21, 10 cm too short => -21 (4.7 mm per step)
+#define DEFAULT_ANTENNA_DELAY UwbRanging::DefaultAntennaDelay
+
+//////////////////////////////////////////
+
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
+#error "UwbAnchor requires an ESP32-S3 board"
+#endif
 
 // ESP32-S3 SuperMini, same pins as on the "UWB-Car Adapter v1"
 #define PIN_UWB_RST 8
@@ -29,16 +45,41 @@
 #define PIN_UWB_SCK 12
 #define PIN_UWB_MISO 13
 
-#elif defined(ESP8266)
+#define STATUS_LED_PIN 48 // LED on the SuperMini
 
-// LOLIN(WEMOS) D1: SCK = D5, MISO = D6, MOSI = D7 (fixed)
-#define PIN_UWB_RST D0
-#define PIN_UWB_IRQ D2
-#define PIN_UWB_CS D1
-#define PIN_UWB_MOSI -1
-#define PIN_UWB_SCK -1
-#define PIN_UWB_MISO -1
+//////////////////////////////////////////
 
-#else
-#error "Config.h: no pins for this board"
-#endif
+#include <EepromConfig.h>
+#include <PicoMQTT.h>
+#include <StatusLed.h>
+
+//////////////////////////////////////////
+
+extern String DeviceName;
+extern String MqttBroker;
+extern String MqttUser;
+extern String MqttPwd;
+extern uint8_t AnchorId;
+extern uint16_t AntennaDelay;
+
+//////////////////////////////////////////
+
+// convert the (stored or entered) text, return the default value if the text is not valid
+
+inline uint8_t ToAnchorId(const String &text)
+{
+  long id = text.toInt();
+  return id >= 1 && id <= UwbRanging::MaxAnchors ? id : DEFAULT_ANCHOR_ID;
+}
+
+inline uint16_t ToAntennaDelay(const String &text)
+{
+  long antennaDelay = text.toInt();
+  return antennaDelay >= 1 && antennaDelay <= 0xffff ? antennaDelay : DEFAULT_ANTENNA_DELAY;
+}
+
+//////////////////////////////////////////
+
+#define MQTT_DISCOVERY "robot/discovery/" + DeviceName
+
+//////////////////////////////////////////

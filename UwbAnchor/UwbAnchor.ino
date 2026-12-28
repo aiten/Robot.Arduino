@@ -1,35 +1,98 @@
 // Fixed UWB station (DWM1000) to measure the distance to the car (Robot4WD).
 // At least 3 anchors, not in one line, are required to calculate the position.
-// No WiFi is required.
+// WiFi is used for the configuration, OTA and the MQTT discovery, not for the measurement.
+
+#include <ArduinoOTA.h>
+#include <EEPROM.h>
+#include <EepromConfig.h>
+#include <SetupWiFi.h>
+#include <StatusLed.h>
+#include <WiFiSetupHal.h>
 
 #include "Config.h"
+#include "Anchor.h"
+#include "MqttClient.h"
+#include "SetupPage.h"
 
-void OnRange(uint16_t id, float distance, float rxPower)
-{
-  Serial.printf("UWB: anchor=%u, distance=%.2f m, power=%.1f dBm\n", (uint)ANCHOR_ID, distance, rxPower);
-}
+String eepromStringBuffer[EConfigEEpromIdx::SizeIdx];
 
-void OnDevice(uint16_t id, bool isActive)
-{
-  Serial.printf("UWB: car %s\n", isActive ? "found" : "lost");
-}
+String DeviceName;
+String MqttBroker;
+String MqttUser;
+String MqttPwd;
+uint8_t AnchorId = DEFAULT_ANCHOR_ID;
+uint16_t AntennaDelay = DEFAULT_ANTENNA_DELAY;
+
+EepromConfig eepromConfig(EConfigEEpromIdx::SizeIdx, 0, eepromStringBuffer);
+
+SetupWebServer server(80);
+SetupPage setupWiFi("UwbAnchor", eepromConfig, server, STATUS_LED_PIN);
+
+StatusLed statusLed(STATUS_LED_PIN, 500);
+
+PicoMQTT::Client espMQTTClient;
+
+MqttClient mqttClient(espMQTTClient);
+
+Anchor anchor;
 
 void setup(void)
 {
   Serial.begin(115200);
 
-  static const UwbRanging::Pins pins = {PIN_UWB_CS, PIN_UWB_IRQ, PIN_UWB_RST, PIN_UWB_SCK, PIN_UWB_MISO, PIN_UWB_MOSI};
+  EEPROM.begin(512);
 
-  while (!UwbRanging::BeginAnchor(ANCHOR_ID, pins, UWB_ANTENNA_DELAY, OnRange, OnDevice))
+  auto configString = eepromConfig.ReadStrings();
+
+  DeviceName = configString[EConfigEEpromIdx::DeviceNameIdx];
+  MqttBroker = configString[EConfigEEpromIdx::MqttBrokerIdx];
+  MqttUser = configString[EConfigEEpromIdx::MqttUserIdx];
+  MqttPwd = configString[EConfigEEpromIdx::MqttPwdIdx];
+  AnchorId = ToAnchorId(configString[EConfigEEpromIdx::AnchorIdIdx]);
+  AntennaDelay = ToAntennaDelay(configString[EConfigEEpromIdx::AntennaDelayIdx]);
+
+  if (DeviceName.isEmpty())
   {
-    Serial.println("UWB: no DWM1000 found");
-    delay(2000);
+    DeviceName = "UwbAnchor" + String(AnchorId);
   }
 
-  Serial.printf("UWB: anchor %u started\n", (uint)ANCHOR_ID);
+  anchor.Setup(); // before WiFi: setupWiFi.Setup() waits until WiFi is connected
+
+  setupWiFi.Setup();
+
+  ArduinoOTA.setHostname(DeviceName.c_str());
+  ArduinoOTA.setPassword("Robot");
+  ArduinoOTA.begin();
+
+  espMQTTClient.host = MqttBroker.c_str();
+  espMQTTClient.username = MqttUser.c_str();
+  espMQTTClient.password = MqttPwd.c_str();
+  espMQTTClient.client_id = DeviceName.c_str();
+  mqttClient.Setup();
+  espMQTTClient.begin();
+}
+
+// report a missing DWM1000: status led and MQTT discovery
+void CheckAnchorState()
+{
+  static auto lastState = Anchor::Starting;
+
+  auto state = anchor.GetState();
+  if (state != lastState)
+  {
+    lastState = state;
+    bool isRunning = state == Anchor::Running;
+    statusLed.SetOnOffTime(isRunning ? 1000 : 50);
+    mqttClient.SetInfo(isRunning ? "" : "ERROR: DWM1000 not found");
+    mqttClient.PublishDiscovery();
+  }
 }
 
 void loop(void)
 {
-  UwbRanging::Loop();
+  mqttClient.MqttClientloop();
+  server.handleClient();
+  CheckAnchorState();
+  statusLed.Loop();
+  ArduinoOTA.handle();
 }
