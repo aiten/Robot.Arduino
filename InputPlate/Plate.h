@@ -215,6 +215,10 @@ public:
       isOn = !isOn;
       // statusLed.SetOnOffTime(isOn ? 1000: 100);
       _statusLed.SetLed(isOn, 100000000);
+      if (!isOn)
+      {
+        LimitPublishGo(0, 0, 0); // switched off: stop immediately
+      }
     }
 
     long now = millis();
@@ -232,8 +236,8 @@ public:
       long timeTurnL = now - last_pinLTimes[(pinLTimeIdx - HITCOUNTTURN + LASTPINTIMECOUNT) % LASTPINTIMECOUNT];
       long timeTurnR = now - last_pinRTimes[(pinRTimeIdx - HITCOUNTTURN + LASTPINTIMECOUNT) % LASTPINTIMECOUNT];
 
-      long timeLastL = now - last_pinLTimes[pinLTimeIdx];
-      long timeLastR = now - last_pinRTimes[pinRTimeIdx];
+      long timeLastL = now - last_pinLTimes[(pinLTimeIdx - 1 + LASTPINTIMECOUNT) % LASTPINTIMECOUNT];
+      long timeLastR = now - last_pinRTimes[(pinRTimeIdx - 1 + LASTPINTIMECOUNT) % LASTPINTIMECOUNT];
       
       if (timeTurnL  < TIMETURN && timeLastR > TIMETURN)
       {

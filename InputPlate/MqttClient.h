@@ -9,9 +9,21 @@ class MqttClient
 private:
   PicoMQTT::Client &_client;
 
+  String _info;
+
 public:
   MqttClient(PicoMQTT::Client &client) : _client(client)
   {
+  }
+
+  void SetInfo(String info)
+  {
+    _info = info;
+  }
+
+  String GetInfo()
+  {
+    return _info;
   }
 
   void PublishDiscovery()
@@ -24,6 +36,11 @@ public:
     doc["mqttBroker"] = MqttBroker;
     doc["mqttUser"] = MqttUser;
     doc["sendTo"] = SendTo;
+
+    if (!_info.isEmpty())
+    {
+      doc["info"] = _info;
+    }
 
     String output;
     serializeJson(doc, output);
