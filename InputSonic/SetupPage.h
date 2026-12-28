@@ -27,18 +27,18 @@ protected:
     String sendTo = configString[EConfigEEpromIdx::SendToIdx];
 
     return "<label>Name:</label><input name='name'  value=\"" + deviceName +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-Broker:</label><input name='mqttBroker' value=\"" +
            mqttBroker +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-User:</label><input name='mqttUser' value=\"" +
            mqttUser +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-Pwd:</label><input type=\"password\" name='mqttPwd' value=\"" +
            mqttPwd +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>SendTo:</label><input name='sendTo' value=\"" +
-           sendTo + "\" length=32><br />";
+           sendTo + "\" maxlength=32><br />";
   }
 
   virtual bool StoreValues(String *configString) override

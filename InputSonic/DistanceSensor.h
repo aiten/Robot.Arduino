@@ -59,6 +59,10 @@ public:
       isOn = !isOn;
       // statusLed.SetOnOffTime(isOn ? 1000: 100);
       _statusLed.SetLed(isOn, 100000000);
+      if (!isOn)
+      {
+        LimitPublishGo(0, 0, 0); // switched off: stop immediately
+      }
     }
 
     if (millis() < until || !isOn)
@@ -73,8 +77,16 @@ public:
     mm1 = sensor1.ReadMM();
     mm2 = sensor2.ReadMM();
 
-    mm1 = min(mm1, (uint)400);
-    mm2 = min(mm2, (uint)400);
+    // 0 => no echo (nothing in range or sensor not connected), this is not "very near"
+    if (mm1 == 0 || mm2 == 0)
+    {
+      LimitPublishGo(0, 0, 0); // stop
+      return;
+    }
+
+    // same range as used in map(), otherwise speed can be > 255
+    mm1 = constrain(mm1, (uint)20, (uint)400);
+    mm2 = constrain(mm2, (uint)20, (uint)400);
 
     /*
       Serial.print(mm1);
