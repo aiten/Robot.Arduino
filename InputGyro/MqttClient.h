@@ -21,7 +21,7 @@ public:
     _info = info;
   }
 
-  String SetInfo()
+  String GetInfo()
   {
     return _info;
   }

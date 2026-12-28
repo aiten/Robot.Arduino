@@ -71,7 +71,7 @@ void setup(void)
 
   if (!mpu6050.IsPresent())
   {
-    mqttClient.SetInfo("ERROR: MPU605 not found");
+    mqttClient.SetInfo("ERROR: MPU6050 not found");
   }
 }
 

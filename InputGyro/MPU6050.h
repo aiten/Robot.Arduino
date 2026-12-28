@@ -149,6 +149,7 @@ public:
       if (isOn)
       {
         _statusLed.SetOnOffTime(1000);
+        LimitPublishGo(0, 0, 0); // button released: stop immediately
       }
       isOn = false;
       return;
@@ -166,6 +167,27 @@ public:
     }
 
     until = millis() + SEND_INTERVAL;
+
+    // mpu.getEvent() does not report I2C errors => check if the sensor responds
+    Wire.beginTransmission(MPU6050_I2CADDR_DEFAULT);
+    
+    static bool sensorOk = true;
+    bool responds = Wire.endTransmission() == 0;
+    if (responds != sensorOk)
+    {
+      sensorOk = responds;
+      if (responds)
+      {
+        setupMPU6050(); // Sensor war evtl. stromlos: neu einrichten
+      }
+      _mqttClient.SetInfo(responds ? "" : "ERROR: MPU6050 does not respond");
+      _mqttClient.PublishDiscovery(); // sofort melden
+    }
+    if (!responds)
+    {
+      LimitPublishGo(0, 0, 0); // stop
+      return;
+    }
 
     /* Get new sensor events with the readings */
     sensors_event_t a, g, temp;
@@ -191,7 +213,7 @@ public:
     auto x = map(gyro_x, -1000, 1000, -255, 255);
     auto y = map(gyro_y, -1000, 1000, -255, 255);
 
-    auto direction = (uint)(atan2(GYROCONVERT(x, y)) / PI * 180.0) + 180;
+    auto direction = (uint)((atan2(GYROCONVERT(x, y)) / PI * 180.0) + 180);
     auto speed = (uint)min(255, (int)sqrt((double)x * x + (double)y * y));
 
     LimitPublishGo(direction, speed, SEND_INTERVAL + SEND_INTERVAL_ADD);
