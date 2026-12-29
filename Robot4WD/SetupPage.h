@@ -28,16 +28,16 @@ protected:
     String carNr(ToCarNr(configString[EConfigEEpromIdx::CarNrIdx]));
 
     return "<label>Name:</label><input name='name'  value=\"" + deviceName +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-Broker:</label><input name='mqttBroker' value=\"" +
            mqttBroker +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-User:</label><input name='mqttUser' value=\"" +
            mqttUser +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Mqtt-Pwd:</label><input type=\"password\" name='mqttPwd' value=\"" +
            mqttPwd +
-           "\" length=32><br />"
+           "\" maxlength=32><br />"
            "<label>Car-Nr:</label><input type=\"number\" name='carNr' min=1 max=" +
 #if defined(PIN_UWB_CS)
            String(UwbRanging::MaxCars + 0) +

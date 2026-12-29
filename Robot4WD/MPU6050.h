@@ -28,7 +28,7 @@ public:
     if (_isPresent)
     {
       // higher priority than loop() (1), same core => WiFi (core 0) is not disturbed
-      xTaskCreatePinnedToCore([](void *param) { ((MPU6050 *)param)->Task(); }, "imu", 4096, this, 3, nullptr, 1);
+      xTaskCreatePinnedToCore([](void *param) { ((MPU6050 *)param)->Task(); }, "mpu6050", 4096, this, 3, nullptr, 1);
     }
     return _isPresent;
   }
