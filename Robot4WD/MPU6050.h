@@ -14,16 +14,16 @@
 // - any mounting position is possible: the vertical axis is taken from the accelerometer
 // - optional: if no MPU6050 is found, IsPresent() returns false
 
-class Imu
+class MPU6050
 {
 public:
   bool Setup()
   {
-    Serial.println("IMU: MPU6050 setup");
-    Wire.begin(PIN_IMU_SDA, PIN_IMU_SCL, 400000);
+    Serial.println("MPU6050: MPU6050 setup");
+    Wire.begin(PIN_MPU6050_SDA, PIN_MPU6050_SCL, 400000);
 
     _isPresent = Init();
-    Serial.println(_isPresent ? "IMU: MPU6050 found, calibrating: do not move" : "IMU: no MPU6050 found");
+    Serial.println(_isPresent ? "MPU6050: MPU6050 found, calibrating: do not move" : "MPU6050: no MPU6050 found");
 
     if (_isPresent)
     {
@@ -95,7 +95,7 @@ private:
       return false;
     }
 
-    Serial.printf("IMU: chip id=%02X\n", id);
+    Serial.printf("MPU6050: chip id=%02X\n", id);
     if (id != 0x68 && id != 0x70 && id != 0x71 && id != 0x73 && id != 0x98) // MPU6050 and compatible (MPU6500, ...)
     {
       return false;
@@ -110,7 +110,7 @@ private:
     bool ok = Write(0x6B, 0x01); // clock = gyro
     delay(50);
     ok = Write(0x1A, 0x03) && ok;        // CONFIG: low pass filter 42 Hz
-    ok = Write(0x1B, 0x10) && ok;        // GYRO_CONFIG: +-1000 deg/s
+    ok = Write(0x1B, 0x10) && ok;        // MPU6050_CONFIG: +-1000 deg/s
     return Write(0x1C, 0x08) && ok;      // ACCEL_CONFIG: +-4 g
   }
 
@@ -182,7 +182,7 @@ private:
 
     _angle = 0;
     _isCalibrated = true;
-    Serial.printf("IMU: calibrated, offset=%.2f/%.2f/%.2f deg/s, angle=0\n", _bias[0], _bias[1], _bias[2]);
+    Serial.printf("MPU6050: calibrated, offset=%.2f/%.2f/%.2f deg/s, angle=0\n", _bias[0], _bias[1], _bias[2]);
   }
 
   void Task()
@@ -206,7 +206,7 @@ private:
           // connection lost: the angle is unknown => start again
           if (_isCalibrated)
           {
-            Serial.println("IMU: connection lost");
+            Serial.println("MPU6050: connection lost");
           }
           _isCalibrated = false;
           _count = 0;

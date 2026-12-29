@@ -5,8 +5,8 @@
 #include "Config.h"
 #include <ArduinoJson.h>
 
-#if defined(PIN_IMU_SDA)
-#include "Imu.h"
+#if defined(PIN_MPU6050_SDA)
+#include "MPU6050.h"
 #endif
 
 #if defined(PIN_UWB_CS)
@@ -20,8 +20,8 @@
 class Sensors
 {
 private:
-#if defined(PIN_IMU_SDA)
-  Imu _imu;
+#if defined(PIN_MPU6050_SDA)
+  MPU6050 _mpu6050;
 #endif
 #if defined(PIN_UWB_CS)
   UwbPosition _uwb;
@@ -30,8 +30,8 @@ private:
 public:
   void Setup()
   {
-#if defined(PIN_IMU_SDA)
-    _imu.Setup();
+#if defined(PIN_MPU6050_SDA)
+    _mpu6050.Setup();
 #endif
 #if defined(PIN_UWB_CS)
     _uwb.Setup();
@@ -61,9 +61,9 @@ public:
   // x, y, posError: m
   void AddValues(JsonDocument &doc)
   {
-#if defined(PIN_IMU_SDA)
+#if defined(PIN_MPU6050_SDA)
     float angle;
-    if (_imu.GetAngle(angle))
+    if (_mpu6050.GetAngle(angle))
     {
       doc["angle"] = Round(angle, 10);
     }
@@ -82,7 +82,7 @@ public:
   // debug output every 5 sec
   void Loop()
   {
-#if defined(PIN_IMU_SDA) || defined(PIN_UWB_CS)
+#if defined(PIN_MPU6050_SDA) || defined(PIN_UWB_CS)
     static uint32_t last = 0;
     if (millis() - last < 5000)
     {
@@ -91,15 +91,15 @@ public:
     last = millis();
 #endif
 
-#if defined(PIN_IMU_SDA)
+#if defined(PIN_MPU6050_SDA)
     float angle;
-    if (_imu.GetAngle(angle))
+    if (_mpu6050.GetAngle(angle))
     {
-      Serial.printf("IMU: angle=%.1f\n", angle);
+      Serial.printf("MPU6050: angle=%.1f\n", angle);
     }
-    else if (_imu.IsPresent())
+    else if (_mpu6050.IsPresent())
     {
-      Serial.println("IMU: not calibrated, do not move");
+      Serial.println("MPU6050: not calibrated, do not move");
     }
 #endif
 #if defined(PIN_UWB_CS)

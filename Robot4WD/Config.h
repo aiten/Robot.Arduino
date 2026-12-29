@@ -86,8 +86,8 @@ enum EConfigEEpromIdx {
 #define PIN_VBAT_SENSE 1 // divider 100k / 33k
 
 // optional: MPU6050, detected at startup (remove the pins => not compiled)
-#define PIN_IMU_SDA 2 // J3
-#define PIN_IMU_SCL 3
+#define PIN_MPU6050_SDA 2 // J3
+#define PIN_MPU6050_SCL 3
 
 // optional: DWM1000, detected at startup (remove the pins => not compiled)
 #define PIN_UWB_RST 8 // J2: DW1000
