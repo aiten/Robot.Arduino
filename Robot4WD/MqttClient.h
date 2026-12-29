@@ -30,6 +30,7 @@ public:
     doc["deviceName"] = DeviceName;
     doc["mqttBroker"] = MqttBroker;
     doc["mqttUser"] = MqttUser;
+    doc["carNr"] = CarNr;
 
     String output;
     serializeJson(doc, output);
@@ -141,11 +142,43 @@ public:
     PublishDiscovery();
   }
 
+  // robot/stat/xxx/position: x, y, posError, age (UWB), angle (MPU6050), only available values
+  // every POSITION_INTERVAL if changed, at least every POSITION_MAX_INTERVAL
+  void PublishPosition()
+  {
+    static uint32_t lastCheck = 0;
+    static uint32_t lastPublish = 0;
+
+    uint32_t now = millis();
+    if (now - lastCheck < POSITION_INTERVAL)
+    {
+      return;
+    }
+    lastCheck = now;
+
+    JsonDocument doc;
+    bool isChanged = _sensors.AddPosition(doc);
+
+    if (doc.size() == 0 || (!isChanged && now - lastPublish < POSITION_MAX_INTERVAL) || !_client.connected())
+    {
+      return;
+    }
+    lastPublish = now;
+
+    doc["time"] = now; // ms since start of the car
+
+    String output;
+    serializeJson(doc, output);
+    _client.publish(MQTT_STAT + "/position", output.c_str());
+  }
+
   void MqttClientloop(void)
   {
     static uint32_t until = 0;
 
     _client.loop();
+
+    PublishPosition();
 
     if (until <= millis())
     {

@@ -5,6 +5,9 @@
 #include "Config.h"
 #include <Trilateration.h>
 #include <UwbRanging.h>
+#include <WiFi.h>
+#include <esp_timer.h>
+#include <esp_wifi.h>
 
 //////////////////////////////////////////
 // DWM1000: calculates the position from the distances to the anchors (Sketch UwbAnchor)
@@ -12,22 +15,32 @@
 // - runs in its own task: the messages must be answered within some ms
 // - the anchors send their position with the MQTT discovery => SetAnchor()
 // - optional: if no DWM1000 is found, IsPresent() returns false
+// - more than one car: each car needs its own number (setup page) => time slot, see UwbRanging.h
 
 class UwbPosition
 {
 public:
-  bool Setup()
+  // carNr: 1..UwbRanging::MaxCars
+  bool Setup(uint8_t carNr)
   {
     _instance = this;
 
     static const UwbRanging::Pins pins = {PIN_UWB_CS, PIN_UWB_IRQ, PIN_UWB_RST, PIN_UWB_SCK, PIN_UWB_MISO, PIN_UWB_MOSI};
 
     _isPresent = UwbRanging::BeginTag(
+        carNr, CommonClockUs,                                                          //
         pins, UWB_ANTENNA_DELAY,                                                       //
         [](uint16_t id, float distance, float) { _instance->OnRange(id, distance); }, //
         [](uint16_t id, bool isActive) { Serial.printf("UWB: anchor %u %s\n", id, isActive ? "found" : "lost"); });
 
-    Serial.println(_isPresent ? "UWB: DWM1000 found" : "UWB: no DWM1000 found");
+    if (_isPresent)
+    {
+      Serial.printf("UWB: DWM1000 found, car %u: time slot %u of %u, %u ms\n", (uint)carNr, (uint)carNr, (uint)UwbRanging::MaxCars, (uint)UwbRanging::SlotTimeMs);
+    }
+    else
+    {
+      Serial.println("UWB: no DWM1000 found");
+    }
 
     if (_isPresent)
     {
@@ -76,10 +89,18 @@ public:
   // return false: not present or no current position (at least 3 anchors are required)
   bool GetPosition(float &x, float &y, float &error)
   {
+    uint32_t time;
+    return GetPosition(x, y, error, time);
+  }
+
+  // time: millis() of the calculation => detect a new position
+  bool GetPosition(float &x, float &y, float &error, uint32_t &time)
+  {
     portENTER_CRITICAL(&_lock);
     x = _x;
     y = _y;
     error = _error;
+    time = _positionTime;
     bool isValid = _hasPosition && millis() - _positionTime < MaxAge;
     portEXIT_CRITICAL(&_lock);
     return isValid;
@@ -124,6 +145,21 @@ private:
   float _y = 0;
   float _error = 0;
   uint32_t _positionTime = 0;
+
+  // Common clock of all cars: TSF timer of the WiFi, synchronized with the beacons of the access point.
+  // Without WiFi: own clock (the time slots of the cars are not synchronized)
+  static uint64_t CommonClockUs()
+  {
+    if (WiFi.status() == WL_CONNECTED)
+    {
+      int64_t tsf = esp_wifi_get_tsf_time(WIFI_IF_STA);
+      if (tsf > 0)
+      {
+        return tsf;
+      }
+    }
+    return esp_timer_get_time();
+  }
 
   bool IsCurrent(uint8_t idx) const
   {

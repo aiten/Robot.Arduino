@@ -2,6 +2,7 @@
 
 //////////////////////////////////////////
 
+#include "Config.h"
 #include <SetupWiFi.h>
 
 //////////////////////////////////////////
@@ -24,6 +25,7 @@ protected:
     String mqttBroker = configString[EConfigEEpromIdx::MqttBrokerIdx];
     String mqttUser = configString[EConfigEEpromIdx::MqttUserIdx];
     String mqttPwd = configString[EConfigEEpromIdx::MqttPwdIdx];
+    String carNr(ToCarNr(configString[EConfigEEpromIdx::CarNrIdx]));
 
     return "<label>Name:</label><input name='name'  value=\"" + deviceName +
            "\" length=32><br />"
@@ -34,7 +36,15 @@ protected:
            mqttUser +
            "\" length=32><br />"
            "<label>Mqtt-Pwd:</label><input type=\"password\" name='mqttPwd' value=\"" +
-           mqttPwd + "\" length=32><br />";
+           mqttPwd +
+           "\" length=32><br />"
+           "<label>Car-Nr:</label><input type=\"number\" name='carNr' min=1 max=" +
+#if defined(PIN_UWB_CS)
+           String(UwbRanging::MaxCars + 0) +
+#else
+           String(255) +
+#endif
+           " value=\"" + carNr + "\"><br />";
   }
 
   virtual bool StoreValues(String *configString) override
@@ -48,6 +58,7 @@ protected:
     configString[EConfigEEpromIdx::MqttBrokerIdx] = GetServer().arg("mqttBroker");
     configString[EConfigEEpromIdx::MqttUserIdx] = GetServer().arg("mqttUser");
     configString[EConfigEEpromIdx::MqttPwdIdx] = GetServer().arg("mqttPwd");
+    configString[EConfigEEpromIdx::CarNrIdx] = String(ToCarNr(GetServer().arg("carNr")));
     return true;
   }
 };

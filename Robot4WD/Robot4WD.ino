@@ -20,6 +20,7 @@ String DeviceName;
 String MqttBroker;
 String MqttUser;
 String MqttPwd;
+uint8_t CarNr = DEFAULT_CAR_NR;
 
 EepromConfig eepromConfig(EConfigEEpromIdx::SizeIdx, 0, eepromStringBuffer);
 
@@ -42,7 +43,10 @@ void setup(void)
 
   drive.Setup(); // first: motors must be off while waiting for WiFi
 
-  sensors.Setup(); // car must not move => calibration of the gyro
+  CarNr = ToCarNr(eepromConfig.ReadStrings()[EConfigEEpromIdx::CarNrIdx]);
+  Serial.printf("Car-Nr: %u\n", (uint)CarNr);
+
+  sensors.Setup(CarNr); // car must not move => calibration of the gyro
 
   WiFi.setSleep(false); // modem sleep delays incoming MQTT messages
 

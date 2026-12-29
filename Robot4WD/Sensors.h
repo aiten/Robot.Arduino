@@ -27,14 +27,22 @@ private:
   UwbPosition _uwb;
 #endif
 
+#if defined(PIN_UWB_CS)
+  uint32_t _lastPositionTime = 0;
+#endif
+#if defined(PIN_MPU6050_SDA)
+  float _lastAngle = -1000;
+#endif
+
 public:
-  void Setup()
+  // carNr: 1..n, time slot of the UWB distance measurement
+  void Setup(uint8_t carNr)
   {
 #if defined(PIN_MPU6050_SDA)
     _mpu6050.Setup();
 #endif
 #if defined(PIN_UWB_CS)
-    _uwb.Setup();
+    _uwb.Setup(carNr);
 #endif
   }
 
@@ -77,6 +85,43 @@ public:
       doc["posError"] = Round(error, 100);
     }
 #endif
+  }
+
+  // values for robot/stat/xxx/position: same as AddValues()
+  // return true: new position or angle changed since the last call
+  bool AddPosition(JsonDocument &doc)
+  {
+    bool isChanged = false;
+#if defined(PIN_MPU6050_SDA)
+    float angle;
+    if (_mpu6050.GetAngle(angle))
+    {
+      doc["angle"] = Round(angle, 10);
+      float diff = fabsf(angle - _lastAngle);
+      if (min(diff, 360.0f - diff) >= 0.5f)
+      {
+        _lastAngle = angle;
+        isChanged = true;
+      }
+    }
+#endif
+#if defined(PIN_UWB_CS)
+    float x, y, error;
+    uint32_t time;
+    if (_uwb.GetPosition(x, y, error, time))
+    {
+      doc["x"] = Round(x, 100);
+      doc["y"] = Round(y, 100);
+      doc["posError"] = Round(error, 100);
+      doc["age"] = millis() - time; // ms since the measurement
+      if (time != _lastPositionTime)
+      {
+        _lastPositionTime = time;
+        isChanged = true;
+      }
+    }
+#endif
+    return isChanged;
   }
 
   // debug output every 5 sec

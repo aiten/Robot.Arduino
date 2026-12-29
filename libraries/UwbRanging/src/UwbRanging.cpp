@@ -5,10 +5,23 @@
 
 ////////////////////////////////////////////////////////
 
+#if UWB_FAST_MODE
+#define UWB_MODE DW1000.MODE_SHORTDATA_FAST_ACCURACY
+#else
+#define UWB_MODE DW1000.MODE_LONGDATA_RANGE_ACCURACY
+#endif
+
+////////////////////////////////////////////////////////
+
 static uint8_t _irqPin;
 static uint8_t _anchorId;
 static UwbRanging::RangeHandler _onRange;
 static UwbRanging::DeviceHandler _onDevice;
+
+// time slot of the car, _slotClock == nullptr: no time slots (anchor, survey)
+static UwbRanging::ClockUs _slotClock = nullptr;
+static uint8_t _slotIndex;
+static uint64_t _lastFrame;
 
 ////////////////////////////////////////////////////////
 
@@ -74,6 +87,11 @@ bool UwbRanging::Begin(const Pins &pins, uint16_t antennaDelay, RangeHandler onR
   DW1000Ranging.initCommunication(pins.rst, pins.cs, 0xff);
   DW1000.setAntennaDelay(antennaDelay);
 
+  // the tag tells the anchors when to answer => only relevant for tags, set it always
+  DW1000Ranging.setReplyTimes(ReplyFirstUs, ReplyStepUs);
+  DW1000Ranging.setManualTimer(false);
+  _slotClock = nullptr;
+
   DW1000Ranging.attachNewRange([]() {
     auto device = DW1000Ranging.getDistantDevice();
     if (_onRange)
@@ -112,13 +130,23 @@ bool UwbRanging::BeginAsTag(uint8_t id, const Pins &pins, uint16_t antennaDelay,
 
   char address[24];
   GetAddress(id, address, sizeof(address));
-  DW1000Ranging.startAsTag(address, DW1000.MODE_LONGDATA_RANGE_ACCURACY, false);
+  DW1000Ranging.startAsTag(address, UWB_MODE, false);
   return true;
 }
 
-bool UwbRanging::BeginTag(const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
+bool UwbRanging::BeginTag(uint8_t carNr, ClockUs clock, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
 {
-  return BeginAsTag(TagId, pins, antennaDelay, onRange, onDevice);
+  if (carNr < 1 || carNr > MaxCars || !BeginAsTag(FirstCarId + carNr - 1, pins, antennaDelay, onRange, onDevice))
+  {
+    return false;
+  }
+
+  // the ranging round is started in Loop(), at the beginning of the own time slot
+  _slotIndex = carNr - 1;
+  _lastFrame = UINT64_MAX;
+  _slotClock = clock;
+  DW1000Ranging.setManualTimer(clock != nullptr);
+  return true;
 }
 
 bool UwbRanging::BeginSurvey(uint8_t anchorId, const Pins &pins, uint16_t antennaDelay, RangeHandler onRange, DeviceHandler onDevice)
@@ -147,8 +175,26 @@ bool UwbRanging::BeginAnchor(uint8_t anchorId, const Pins &pins, uint16_t antenn
 
   char address[24];
   GetAddress(anchorId, address, sizeof(address));
-  DW1000Ranging.startAsAnchor(address, DW1000.MODE_LONGDATA_RANGE_ACCURACY, false);
+  DW1000Ranging.startAsAnchor(address, UWB_MODE, false);
   return true;
+}
+
+// start the ranging round once per frame, at the beginning of the own slot
+void UwbRanging::PollTimeSlot()
+{
+  static const uint64_t FrameUs = (uint64_t)FrameTimeMs * 1000;
+  static const uint64_t StartWindowUs = 5000; // Loop() is called every 1-2 ms
+
+  uint64_t now = _slotClock();
+  uint64_t frame = now / FrameUs;
+  uint64_t slotStart = (uint64_t)_slotIndex * SlotTimeMs * 1000;
+  uint64_t pos = now % FrameUs;
+
+  if (frame != _lastFrame && pos >= slotStart && pos < slotStart + StartWindowUs)
+  {
+    _lastFrame = frame;
+    DW1000Ranging.tick();
+  }
 }
 
 void UwbRanging::Loop()
@@ -158,6 +204,11 @@ void UwbRanging::Loop()
   if (digitalRead(_irqPin))
   {
     DW1000.handleInterrupt();
+  }
+
+  if (_slotClock != nullptr)
+  {
+    PollTimeSlot();
   }
 
   DW1000Ranging.loop();

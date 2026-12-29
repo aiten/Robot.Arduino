@@ -87,6 +87,12 @@ public:
 	//setters
 	static void setReplyTime(uint16_t replyDelayTimeUs);
 	static void setResetPeriod(uint32_t resetPeriod);
+	// Robot.Arduino: reply time of anchor i (POLL_ACK, RANGE_REPORT) = firstUs + i * stepUs,
+	// the tag sends RANGE firstUs after the last POLL_ACK. Default: 7000, 14000 (original timing)
+	static void setReplyTimes(uint16_t firstUs, uint16_t stepUs);
+	// Robot.Arduino: true => no internal timer, call tick() to start a ranging round (time slots)
+	static void setManualTimer(boolean manual) { _manualTimer = manual; };
+	static void tick();
 	
 	//getters
 	static byte* getCurrentAddress() { return _currentAddress; };
@@ -158,6 +164,10 @@ private:
 	static uint16_t     _replyDelayTimeUS;
 	//timer Tick delay
 	static uint16_t     _timerDelay;
+	// Robot.Arduino: see setReplyTimes() and setManualTimer()
+	static uint16_t     _replyFirstUS;
+	static uint16_t     _replyStepUS;
+	static boolean      _manualTimer;
 	// ranging counter (per second)
 	static uint16_t     _successRangingCount;
 	static uint32_t    _rangingCountPeriod;

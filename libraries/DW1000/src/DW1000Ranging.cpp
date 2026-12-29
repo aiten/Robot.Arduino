@@ -76,6 +76,9 @@ uint32_t  DW1000RangingClass::_resetPeriod;
 uint16_t  DW1000RangingClass::_replyDelayTimeUS;
 //timer delay
 uint16_t  DW1000RangingClass::_timerDelay;
+uint16_t  DW1000RangingClass::_replyFirstUS = DEFAULT_REPLY_DELAY_TIME;
+uint16_t  DW1000RangingClass::_replyStepUS = 2 * DEFAULT_REPLY_DELAY_TIME;
+boolean   DW1000RangingClass::_manualTimer = false;
 // ranging counter (per second)
 uint16_t  DW1000RangingClass::_successRangingCount = 0;
 uint32_t  DW1000RangingClass::_rangingCountPeriod  = 0;
@@ -375,7 +378,7 @@ void DW1000RangingClass::loop() {
 	//we check if needed to reset !
 	checkForReset();
 	uint32_t time = millis(); // TODO other name - too close to "timer"
-	if(time-timer > _timerDelay) {
+	if(!_manualTimer && time-timer > _timerDelay) { // Robot.Arduino: manual timer, see tick()
 		timer = time;
 		timerTick();
 	}
@@ -738,6 +741,18 @@ void DW1000RangingClass::resetInactive() {
 	noteActivity();
 }
 
+// Robot.Arduino
+void DW1000RangingClass::setReplyTimes(uint16_t firstUs, uint16_t stepUs) {
+	_replyFirstUS = firstUs;
+	_replyStepUS  = stepUs;
+}
+
+// Robot.Arduino: start a ranging round now (used with setManualTimer(true))
+void DW1000RangingClass::tick() {
+	timer = millis();
+	timerTick();
+}
+
 void DW1000RangingClass::timerTick() {
 	if(_networkDevicesNumber > 0 && counterForBlink != 0) {
 		if(_type == TAG) {
@@ -811,7 +826,7 @@ void DW1000RangingClass::transmitPoll(DW1000Device* myDistantDevice) {
 	
 	if(myDistantDevice == nullptr) {
 		//we need to set our timerDelay:
-		_timerDelay = DEFAULT_TIMER_DELAY+(uint16_t)(_networkDevicesNumber*3*DEFAULT_REPLY_DELAY_TIME/1000);
+		_timerDelay = DEFAULT_TIMER_DELAY+(uint16_t)(2*((uint32_t)_replyFirstUS+(uint32_t)_networkDevicesNumber*_replyStepUS)/1000); // Robot.Arduino: setReplyTimes()
 		
 		byte shortBroadcast[2] = {0xFF, 0xFF};
 		_globalMac.generateShortMACFrame(data, _currentShortAddress, shortBroadcast);
@@ -821,7 +836,7 @@ void DW1000RangingClass::transmitPoll(DW1000Device* myDistantDevice) {
 		
 		for(uint8_t i = 0; i < _networkDevicesNumber; i++) {
 			//each devices have a different reply delay time.
-			_networkDevices[i].setReplyTime((2*i+1)*DEFAULT_REPLY_DELAY_TIME);
+			_networkDevices[i].setReplyTime(_replyFirstUS+i*_replyStepUS); // Robot.Arduino: was (2*i+1)*DEFAULT_REPLY_DELAY_TIME
 			//we write the short address of our device:
 			memcpy(data+SHORT_MAC_LEN+2+4*i, _networkDevices[i].getByteShortAddress(), 2);
 			
@@ -869,7 +884,7 @@ void DW1000RangingClass::transmitRange(DW1000Device* myDistantDevice) {
 	
 	if(myDistantDevice == nullptr) {
 		//we need to set our timerDelay:
-		_timerDelay = DEFAULT_TIMER_DELAY+(uint16_t)(_networkDevicesNumber*3*DEFAULT_REPLY_DELAY_TIME/1000);
+		_timerDelay = DEFAULT_TIMER_DELAY+(uint16_t)(2*((uint32_t)_replyFirstUS+(uint32_t)_networkDevicesNumber*_replyStepUS)/1000); // Robot.Arduino: setReplyTimes()
 		
 		byte shortBroadcast[2] = {0xFF, 0xFF};
 		_globalMac.generateShortMACFrame(data, _currentShortAddress, shortBroadcast);
@@ -878,7 +893,7 @@ void DW1000RangingClass::transmitRange(DW1000Device* myDistantDevice) {
 		data[SHORT_MAC_LEN+1] = _networkDevicesNumber;
 		
 		// delay sending the message and remember expected future sent timestamp
-		DW1000Time deltaTime     = DW1000Time(DEFAULT_REPLY_DELAY_TIME, DW1000Time::MICROSECONDS);
+		DW1000Time deltaTime     = DW1000Time(_replyFirstUS, DW1000Time::MICROSECONDS); // Robot.Arduino: setReplyTimes()
 		DW1000Time timeRangeSent = DW1000.setDelay(deltaTime);
 		
 		for(uint8_t i = 0; i < _networkDevicesNumber; i++) {

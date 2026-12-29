@@ -193,17 +193,17 @@ private:
     {
       _instance->AddSample(id, distance);
     }
-    else if (id == UwbRanging::TagId)
+    else if (UwbRanging::IsCar(id))
     {
-      Serial.printf("UWB: anchor=%u, distance=%.2f m, power=%.1f dBm\n", (uint)AnchorId, distance, rxPower);
+      Serial.printf("UWB: anchor=%u, car=%u, distance=%.2f m, power=%.1f dBm\n", (uint)AnchorId, (uint)UwbRanging::ToCarNr(id), distance, rxPower);
     }
   }
 
   static void OnDevice(uint16_t id, bool isActive)
   {
-    if (id == UwbRanging::TagId)
+    if (UwbRanging::IsCar(id))
     {
-      Serial.printf("UWB: car %s\n", isActive ? "found" : "lost");
+      Serial.printf("UWB: car %u %s\n", (uint)UwbRanging::ToCarNr(id), isActive ? "found" : "lost");
     }
     else
     {

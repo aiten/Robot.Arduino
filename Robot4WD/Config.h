@@ -20,6 +20,7 @@ enum EConfigEEpromIdx {
   MqttBrokerIdx,
   MqttUserIdx,
   MqttPwdIdx,
+  CarNrIdx, // added at the end: older configurations are still valid (=> default)
 
   SizeIdx // to calculate max
 };
@@ -120,12 +121,41 @@ enum EConfigEEpromIdx {
 #include <PicoMQTT.h>
 #include <StatusLed.h>
 
+#if defined(PIN_UWB_CS)
+#include <UwbRanging.h>
+#endif
+
 //////////////////////////////////////////
 
 extern String DeviceName;
 extern String MqttBroker;
 extern String MqttUser;
 extern String MqttPwd;
+
+//////////////////////////////////////////
+
+// Number of the car 1..UwbRanging::MaxCars (setup page), each car needs its own number:
+// UWB tag id and time slot of the distance measurement
+#define DEFAULT_CAR_NR 1
+
+extern uint8_t CarNr;
+
+inline uint8_t ToCarNr(const String &text)
+{
+  long nr = text.toInt();
+#if defined(PIN_UWB_CS)
+  return nr >= 1 && nr <= UwbRanging::MaxCars ? nr : DEFAULT_CAR_NR;
+#else
+  return nr >= 1 && nr <= 255 ? nr : DEFAULT_CAR_NR;
+#endif
+}
+
+//////////////////////////////////////////
+
+// Positions: published every POSITION_INTERVAL ms if there is a new value,
+// at least every POSITION_MAX_INTERVAL ms (also if nothing has changed)
+#define POSITION_INTERVAL 100
+#define POSITION_MAX_INTERVAL 1000
 
 //////////////////////////////////////////
 
