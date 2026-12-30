@@ -44,7 +44,8 @@ protected:
            anchorId +
            "\"><br />"
            "<label>Antenna-Delay:</label><input type=\"number\" name='antennaDelay' min=1 max=65535 value=\"" +
-           antennaDelay + "\"><br />";
+           antennaDelay + "\"><br />"
+           "<a href='/status'>Status</a><br />";
   }
 
   virtual bool StoreValues(String *configString) override

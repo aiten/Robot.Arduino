@@ -46,6 +46,31 @@ public:
     return _state;
   }
 
+  const char *GetStateName() const
+  {
+    switch (_state)
+    {
+      case NotFound: return "no DWM1000 found";
+      case Running: return "running";
+      case Surveying: return "measuring the distances to the other anchors";
+      default: return "starting";
+    }
+  }
+
+  // last measurement of a car (1..MaxCars), age in ms
+  // return false: no measurement within CAR_MAX_AGE
+  bool GetCar(uint8_t carNr, float &distance, float &power, uint32_t &age)
+  {
+    portENTER_CRITICAL(&_lock);
+    Car car = _cars[carNr - 1];
+    portEXIT_CRITICAL(&_lock);
+
+    distance = car.distance;
+    power = car.power;
+    age = millis() - car.time;
+    return car.isValid && age < CAR_MAX_AGE;
+  }
+
   // measure the distance to the anchors 1..count
   bool StartSurvey(uint8_t count)
   {
@@ -73,7 +98,20 @@ private:
   static const uint32_t SURVEY_TIMEOUT = 30000;
   static const uint8_t SURVEY_SAMPLES = 25;
 
+  static const uint32_t CAR_MAX_AGE = 10000;
+
+  struct Car
+  {
+    bool isValid;
+    float distance;
+    float power;
+    uint32_t time;
+  };
+
   static inline Anchor *_instance = nullptr;
+
+  portMUX_TYPE _lock = portMUX_INITIALIZER_UNLOCKED;
+  Car _cars[UwbRanging::MaxCars] = {}; // index = carNr - 1, protected by _lock
 
   volatile EState _state = Starting;
   uint32_t _lastTry = 0;
@@ -195,6 +233,11 @@ private:
     }
     else if (UwbRanging::IsCar(id))
     {
+      Car car = {true, distance, rxPower, millis()};
+      portENTER_CRITICAL(&_instance->_lock);
+      _instance->_cars[UwbRanging::ToCarNr(id) - 1] = car;
+      portEXIT_CRITICAL(&_instance->_lock);
+
       Serial.printf("UWB: anchor=%u, car=%u, distance=%.2f m, power=%.1f dBm\n", (uint)AnchorId, (uint)UwbRanging::ToCarNr(id), distance, rxPower);
     }
   }

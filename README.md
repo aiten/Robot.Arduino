@@ -52,6 +52,9 @@ Robot4WD: optional sensors (only with the UWB-Car Adapter)
   * Calibration: compare the serial output of the anchor with a known distance, adjust the Antenna-Delay on the setup page of the anchor
   * The anchor sends robot/discovery/xxx/config every 10 seconds: anchorId, x, y, z (m, missing if not known yet) and info (reason, if there is no position)
   * WiFi/MQTT is only needed until all positions are known, the anchor also answers the car without WiFi
+  * Status page of the anchor: http://(ip of the anchor)/status, or 192.168.4.1/status if the AP is open (data as JSON: /api/status)
+    * State, position, distances to the other anchors and to the cars, WiFi and MQTT
+    * "Measure position again": same as a restart of the anchor
 * More than one car: set a different Car-Nr (1..4) on the setup page of each car
   * Each car measures in its own time slot (UWB_MAX_CARS, UWB_FAST_MODE in libraries/UwbRanging/src/UwbRanging.h, same for cars and anchors)
   * The time slots are synchronized with the WiFi access point (TSF timer) => all cars must use the same access point

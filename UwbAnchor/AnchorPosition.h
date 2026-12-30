@@ -37,6 +37,27 @@ public:
     return _info;
   }
 
+  // position of another anchor, return false: not known
+  bool GetReference(uint8_t id, float &x, float &y) const
+  {
+    auto &ref = _references[id - 1];
+    x = ref.x;
+    y = ref.y;
+    return ref.isKnown;
+  }
+
+  // measure and calculate the position again, return false: not possible now
+  bool Restart()
+  {
+    if (_isMeasuring || _anchor.GetState() != Anchor::Running)
+    {
+      return false;
+    }
+    _hasPosition = false;
+    _hasFailed = false;
+    return true;
+  }
+
   // discovery of any device
   void OnDiscovery(const String &payload)
   {

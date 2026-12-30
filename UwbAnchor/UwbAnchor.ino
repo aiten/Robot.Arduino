@@ -15,6 +15,7 @@
 #include "AnchorPosition.h"
 #include "MqttClient.h"
 #include "SetupPage.h"
+#include "StatusPage.h"
 
 String eepromStringBuffer[EConfigEEpromIdx::SizeIdx];
 
@@ -38,6 +39,7 @@ Anchor anchor;
 AnchorPosition anchorPosition(anchor);
 
 MqttClient mqttClient(espMQTTClient, anchorPosition);
+StatusPage statusPage(server, espMQTTClient, anchor, anchorPosition);
 
 void setup(void)
 {
@@ -61,6 +63,7 @@ void setup(void)
 
   anchor.Setup(); // before WiFi: setupWiFi.Setup() waits until WiFi is connected
 
+  statusPage.Setup(); // before setupWiFi.Setup(): also available in AP mode
   setupWiFi.Setup();
 
   ArduinoOTA.setHostname(DeviceName.c_str());
