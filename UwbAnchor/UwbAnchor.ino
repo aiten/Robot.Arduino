@@ -13,6 +13,7 @@
 #include "Config.h"
 #include "Anchor.h"
 #include "AnchorPosition.h"
+#include "Calibration.h"
 #include "MqttClient.h"
 #include "SetupPage.h"
 #include "StatusPage.h"
@@ -38,8 +39,9 @@ PicoMQTT::Client espMQTTClient;
 Anchor anchor;
 AnchorPosition anchorPosition(anchor);
 
-MqttClient mqttClient(espMQTTClient, anchorPosition);
-StatusPage statusPage(server, espMQTTClient, anchor, anchorPosition);
+Calibration calibration(espMQTTClient, eepromConfig, anchor, anchorPosition);
+MqttClient mqttClient(espMQTTClient, anchorPosition, calibration);
+StatusPage statusPage(server, espMQTTClient, anchor, anchorPosition, calibration);
 
 void setup(void)
 {

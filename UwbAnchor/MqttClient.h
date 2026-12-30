@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AnchorPosition.h"
+#include "Calibration.h"
 #include "Config.h"
 
 #include <ArduinoJson.h>
@@ -11,6 +12,7 @@ class MqttClient
 private:
   PicoMQTT::Client &_client;
   AnchorPosition &_position;
+  Calibration &_calibration;
 
   bool _publishNow = true;
   uint32_t _lastPublish = 0;
@@ -19,7 +21,7 @@ private:
   static const uint32_t DISCOVERY_INTERVAL = 10000;
 
 public:
-  MqttClient(PicoMQTT::Client &client, AnchorPosition &position) : _client(client), _position(position)
+  MqttClient(PicoMQTT::Client &client, AnchorPosition &position, Calibration &calibration) : _client(client), _position(position), _calibration(calibration)
   {
   }
 
@@ -29,7 +31,12 @@ public:
     _client.connected_callback = [this]() { _publishNow = true; };
 
     // position of the other anchors
-    _client.subscribe(MQTT_DISCOVERY_ALL, [this](const String &payload) { _position.OnDiscovery(payload); });
+    _client.subscribe(MQTT_DISCOVERY_ALL, [this](const String &payload) {
+      _position.OnDiscovery(payload);
+      _calibration.OnDiscovery(payload);
+    });
+
+    _calibration.Setup();
   }
 
   void PublishDiscovery()
@@ -66,6 +73,11 @@ public:
   void MqttClientloop(void)
   {
     _client.loop();
+
+    if (_calibration.Loop())
+    {
+      _publishNow = true;
+    }
 
     if (_position.Loop())
     {

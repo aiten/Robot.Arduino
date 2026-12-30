@@ -4,6 +4,7 @@
 
 #include "Anchor.h"
 #include "AnchorPosition.h"
+#include "Calibration.h"
 #include "Config.h"
 
 #include <ArduinoJson.h>
@@ -15,6 +16,7 @@
 // - /status:     page, reads the data every second
 // - /api/status: data (JSON)
 // - /api/survey: (POST) measure the position again
+// - /api/calibrate: (POST) (only anchor 1) calibrate the antenna delay, d1..d4: distances 1-2, 1-3, 2-3, 1-4 in m, see Calibration.h
 
 static const char STATUS_PAGE[] PROGMEM = R"html(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -33,6 +35,10 @@ th, td { border-bottom: 1px solid #ccc; padding: .3em .5em; text-align: left; }
 <table id="anchors"></table>
 <h2>Cars</h2>
 <table id="cars"></table>
+<h2>Calibration of the antenna delay</h2>
+<p id="calHelp"></p>
+<form id="calForm"></form>
+<p id="calState"></p>
 <p><button id="survey">Measure position again</button> <a href="/">Configuration</a></p>
 <script>
 const $ = id => document.getElementById(id);
@@ -48,12 +54,51 @@ function fill(id, rows) {
     return tr;
   }));
 }
+let calId;
+function buildCalibration(id) {
+  if (calId === id) return;
+  calId = id;
+  const pairs = id === 1 ? ['1 - 2', '1 - 3', '2 - 3', '1 - 4'] : [];
+  $('calHelp').textContent = id === 1 ? 'Measure the distances between the antennas of the anchors with a tape. ' +
+    'Without anchor 4: leave 1 - 4 empty. Only anchor 4 (1 to 3 are already calibrated): enter only 1 - 4.' :
+    'Use the status page of anchor 1 to calibrate all anchors.';
+  $('calForm').replaceChildren(...pairs.map((pair, i) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'number', name: 'd' + (i + 1), min: 0.3, max: 100, step: 0.001 });
+    label.append('Anchor ' + pair + ' (m): ', input);
+    const p = document.createElement('p');
+    p.append(label);
+    return p;
+  }));
+  if (pairs.length) {
+    const button = document.createElement('button');
+    button.id = 'calButton';
+    button.textContent = 'Calibrate';
+    $('calForm').append(button);
+  }
+}
+$('calForm').onsubmit = async e => {
+  e.preventDefault();
+  if (confirm('Calibrate? The cars get no position for up to some minutes.')) {
+    try {
+      const response = await fetch('/api/calibrate', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+      if (!response.ok) alert(await response.text());
+    } catch (e) {
+      alert('No connection to the anchor');
+    }
+  }
+};
 async function update() {
   try {
     const response = await fetch('/api/status', { signal: AbortSignal.timeout(3000) });
     const d = await response.json();
     $('title').textContent = d.deviceName;
     $('msg').textContent = d.info || '';
+    buildCalibration(d.anchorId);
+    $('calState').textContent = d.calibration;
+    if ($('calButton')) $('calButton').disabled = d.calibrating;
+    $('survey').disabled = d.calibrating;
     fill('main', [
       ['Anchor-Id', d.anchorId],
       ['UWB', d.uwb],
@@ -93,9 +138,11 @@ private:
   PicoMQTT::Client &_client;
   Anchor &_anchor;
   AnchorPosition &_position;
+  Calibration &_calibration;
 
 public:
-  StatusPage(SetupWebServer &server, PicoMQTT::Client &client, Anchor &anchor, AnchorPosition &position) : _server(server), _client(client), _anchor(anchor), _position(position)
+  StatusPage(SetupWebServer &server, PicoMQTT::Client &client, Anchor &anchor, AnchorPosition &position, Calibration &calibration)
+      : _server(server), _client(client), _anchor(anchor), _position(position), _calibration(calibration)
   {
   }
 
@@ -109,7 +156,7 @@ public:
       {
         _server.send(409, "text/plain", "Not possible: no WiFi");
       }
-      else if (_position.Restart())
+      else if (!_calibration.IsActive() && _position.Restart())
       {
         _server.send(200, "text/plain", "ok");
       }
@@ -118,9 +165,32 @@ public:
         _server.send(409, "text/plain", "Not possible: DWM1000 not ready or already measuring");
       }
     });
+    _server.on("/api/calibrate", HTTP_POST, [this]() { StartCalibration(); });
   }
 
 private:
+  void StartCalibration()
+  {
+    if (AnchorId != 1)
+    {
+      _server.send(409, "text/plain", "Use the status page of anchor 1");
+    }
+    else if (WiFi.status() != WL_CONNECTED || !_client.connected())
+    {
+      _server.send(409, "text/plain", "Not possible: no MQTT connection");
+    }
+    else if (_calibration.IsActive())
+    {
+      _server.send(409, "text/plain", "Calibration is already active");
+    }
+    else
+    {
+      const float distances[4] = {_server.arg("d1").toFloat(), _server.arg("d2").toFloat(), _server.arg("d3").toFloat(), _server.arg("d4").toFloat()};
+      bool isStarted = _calibration.Start(distances);
+      _server.send(isStarted ? 200 : 400, "text/plain", isStarted ? String("ok") : _calibration.GetText());
+    }
+  }
+
   void SendStatus()
   {
     JsonDocument doc;
@@ -131,6 +201,8 @@ private:
     doc["upTime"] = millis() / 1000;
     doc["uwb"] = _anchor.GetStateName();
     doc["info"] = _position.GetInfo();
+    doc["calibration"] = _calibration.GetText();
+    doc["calibrating"] = _calibration.IsActive();
 
     bool isWiFi = WiFi.status() == WL_CONNECTED;
     doc["wifi"] = isWiFi;

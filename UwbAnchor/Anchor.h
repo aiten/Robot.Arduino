@@ -38,7 +38,7 @@ public:
             vTaskDelay(1);
           }
         },
-        "uwb", 4096, this, 2, nullptr, 1);
+        "uwb", 4096, this, 2, nullptr, ARDUINO_RUNNING_CORE);
   }
 
   EState GetState() const
@@ -82,6 +82,12 @@ public:
     return true;
   }
 
+  // use a changed AntennaDelay
+  void Restart()
+  {
+    _isRestartRequested = true;
+  }
+
   bool IsSurveyActive() const
   {
     return _surveyCount != 0;
@@ -116,6 +122,8 @@ private:
   volatile EState _state = Starting;
   uint32_t _lastTry = 0;
 
+  volatile bool _isRestartRequested = false;
+
   volatile uint8_t _surveyCount = 0; // 0: no survey
   uint32_t _surveyStart = 0;
   float _samples[UwbRanging::MaxAnchors][SURVEY_SAMPLES];
@@ -129,6 +137,11 @@ private:
     if (_state == Running && _surveyCount != 0)
     {
       BeginSurvey();
+    }
+    else if (_state == Running && _isRestartRequested)
+    {
+      _isRestartRequested = false;
+      Begin();
     }
     else if (_state == Running || _state == Surveying)
     {

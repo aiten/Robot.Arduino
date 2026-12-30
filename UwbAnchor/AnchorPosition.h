@@ -53,9 +53,16 @@ public:
     {
       return false;
     }
+    Invalidate();
+    return true;
+  }
+
+  // the current position (or measurement) is not valid any more => measure as soon as possible
+  void Invalidate()
+  {
     _hasPosition = false;
     _hasFailed = false;
-    return true;
+    _isDiscarded = _isMeasuring;
   }
 
   // discovery of any device
@@ -137,6 +144,7 @@ private:
   bool _isIdUsedTwice = false;
   uint32_t _idUsedTwiceTime = 0;
   bool _isMeasuring = false;
+  bool _isDiscarded = false; // ignore the result of the active measurement
   bool _hasFailed = false;
   uint32_t _failedTime = 0;
 
@@ -170,7 +178,14 @@ private:
       if (!_anchor.IsSurveyActive())
       {
         _isMeasuring = false;
-        Calculate();
+        if (_isDiscarded)
+        {
+          _isDiscarded = false; // start again
+        }
+        else
+        {
+          Calculate();
+        }
       }
       return;
     }
